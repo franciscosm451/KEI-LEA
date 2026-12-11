@@ -1,94 +1,124 @@
 import { Hono } from "hono";
-import { neon, types } from "@neondatabase/serverless";
+import { createSupabaseAdmin } from "../../shared/supabase-server";
 import { auth } from "./auth";
 
-types.setTypeParser(types.builtins.NUMERIC, (v) => Number(v));
-types.setTypeParser(types.builtins.DATE, (v) => v);
-
-type Env = { Bindings: { DATABASE_URL: string; BUCKET: any; SUPABASE_URL: string; SUPABASE_PUBLISHABLE_KEY: string } };
+type Env = { Bindings: {
+  SUPABASE_URL: string;
+  SUPABASE_PUBLISHABLE_KEY: string;
+  SUPABASE_SECRET_KEY: string;
+} };
 const app = new Hono<Env>();
+
+const admin = (c: any) => createSupabaseAdmin({
+  SUPABASE_URL: c.env.SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY: c.env.SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE_SECRET_KEY: c.env.SUPABASE_SECRET_KEY,
+});
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function newCode() {
-	let s = "";
-	for (let i = 0; i < 6; i++) s += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
-	return s;
+  let s = "";
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  for (const b of bytes) s += ALPHABET[b % ALPHABET.length];
+  return s;
+}
+
+async function customerIdForUser(db: ReturnType<typeof admin>, userId: string) {
+  const { data, error } = await db.from("account_links")
+    .select("customer_id").eq("supabase_user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data?.customer_id ?? null;
 }
 
 app.get("/app-api/card", async (c) => {
-	const u = await auth(c).user();
-	if (!u) return c.json({ customer: null, balance: 0, rewards: [], events: [] });
-	const sql = neon(c.env.DATABASE_URL);
-	const [customer] = await sql`SELECT id, name, code FROM customers WHERE id = ${u.id}`;
-	const rewards = await sql`SELECT id::text AS id, name, description, stamps_cost, image_key FROM rewards WHERE active ORDER BY stamps_cost, id`;
-	if (!customer) return c.json({ customer: null, balance: 0, rewards, events: [] });
-	const [{ balance }] = await sql`SELECT COALESCE(SUM(amount), 0)::int AS balance FROM stamp_events WHERE customer_id = ${u.id}`;
-	const events = await sql`
-		SELECT id::text AS id, kind, amount, reward_name, created_at
-		FROM stamp_events WHERE customer_id = ${u.id} ORDER BY created_at DESC, id DESC LIMIT 15`;
-	return c.json({ customer, balance, rewards, events });
+  const u = await auth(c).user();
+  if (!u) return c.json({ customer: null, balance: 0, rewards: [], events: [] });
+  const db = admin(c);
+  const customerId = await customerIdForUser(db, u.id);
+  const { data: rewards, error: rewardsError } = await db.from("rewards")
+    .select("id,name,description,stamps_cost,image_key")
+    .eq("active", true).order("stamps_cost").order("id");
+  if (rewardsError) throw rewardsError;
+  if (!customerId) return c.json({ customer: null, balance: 0, rewards: rewards ?? [], events: [] });
+
+  const [{ data: customer, error: customerError }, { data: events, error: eventsError }, { data: totals, error: totalsError }] = await Promise.all([
+    db.from("customers").select("id,name,code").eq("id", customerId).maybeSingle(),
+    db.from("stamp_events").select("id,kind,amount,reward_name,created_at")
+      .eq("customer_id", customerId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(15),
+    db.from("stamp_events").select("amount").eq("customer_id", customerId),
+  ]);
+  if (customerError) throw customerError;
+  if (eventsError) throw eventsError;
+  if (totalsError) throw totalsError;
+  const balance = (totals ?? []).reduce((sum, row) => sum + row.amount, 0);
+  return c.json({ customer, balance, rewards: rewards ?? [], events: events ?? [] });
 });
 
 app.post("/app-api/join", async (c) => {
-	const u = await auth(c).user();
-	if (!u) return c.json({ ok: true });
-	const sql = neon(c.env.DATABASE_URL);
-	const name = u.name?.trim() || u.email.split("@")[0];
-	for (let i = 0; i < 8; i++) {
-		const rows = await sql`
-			INSERT INTO customers (id, name, email, code) VALUES (${u.id}, ${name}, ${u.email}, ${newCode()})
-			ON CONFLICT DO NOTHING RETURNING id`;
-		if (rows.length > 0) return c.json({ ok: true });
-		const [exists] = await sql`SELECT id FROM customers WHERE id = ${u.id}`;
-		if (exists) return c.json({ ok: true });
-	}
-	return c.json({ error: "No se pudo crear la tarjeta" }, 500);
+  const u = await auth(c).user();
+  if (!u) return c.json({ ok: true });
+  const db = admin(c);
+  const { error } = await db.rpc("kei_resolve_customer", {
+    p_user_id: u.id,
+    p_email: u.email,
+    p_name: u.name,
+    p_new_code: newCode(),
+  });
+  if (error) {
+    if (error.message.includes("EMAIL_MATCHES_MULTIPLE_CUSTOMERS")) {
+      return c.json({ error: "Tu correo aparece en más de una tarjeta. Contacta al personal para vincularla sin perder tu historial." }, 409);
+    }
+    throw error;
+  }
+  return c.json({ ok: true });
 });
 
-// Escanear el QR de la caja: suma una visita (una cada 20 horas y cada QR se usa una sola vez)
+// El procedimiento SQL bloquea la tarjeta, valida el cooldown y reclama el QR en una sola transacción.
 app.post("/app-api/visit", async (c) => {
-	const u = await auth(c).user();
-	if (!u) return c.json({ error: "Inicia sesión para registrar tu visita" }, 401);
-	const body = await c.req.json().catch(() => ({}));
-	const token = String(body.token ?? "").trim().replace(/^VISITA:/, "");
-	if (!/^[a-f0-9]{32}$/.test(token)) return c.json({ error: "Este QR no es válido" }, 400);
-	const sql = neon(c.env.DATABASE_URL);
-	const [customer] = await sql`SELECT id FROM customers WHERE id = ${u.id}`;
-	if (!customer) return c.json({ error: "Primero abre tu tarjeta para crearla" }, 400);
-	const [recent] = await sql`
-		SELECT 1 FROM stamp_events WHERE customer_id = ${u.id} AND kind = 'visit' AND created_at > NOW() - INTERVAL '20 hours' LIMIT 1`;
-	if (recent) return c.json({ error: "Ya registraste una visita hace poco. ¡Nos vemos pronto!" }, 400);
-	const rows = await sql`
-		WITH claimed AS (
-			UPDATE visit_codes SET used_by = ${u.id}, used_at = NOW()
-			WHERE token = ${token} AND used_at IS NULL AND expires_at > NOW()
-			RETURNING staff_id
-		)
-		INSERT INTO stamp_events (customer_id, kind, amount, staff_id)
-		SELECT ${u.id}, 'visit', 1, staff_id FROM claimed RETURNING id`;
-	if (rows.length === 0) return c.json({ error: "Este QR ya venció o ya se usó. Pide uno nuevo en caja." }, 400);
-	return c.json({ ok: true });
+  const u = await auth(c).user();
+  if (!u) return c.json({ error: "Inicia sesión para registrar tu visita" }, 401);
+  const body = await c.req.json().catch(() => ({}));
+  const token = String(body.token ?? "").trim().replace(/^VISITA:/, "");
+  if (!/^[a-f0-9]{32}$/.test(token)) return c.json({ error: "Este QR no es válido" }, 400);
+
+  const db = admin(c);
+  const customerId = await customerIdForUser(db, u.id);
+  if (!customerId) return c.json({ error: "Primero abre tu tarjeta para crearla" }, 400);
+  const { error } = await db.rpc("kei_register_visit", { p_customer_id: customerId, p_token: token });
+  if (error) {
+    if (error.message.includes("VISIT_COOLDOWN")) return c.json({ error: "Ya registraste una visita hace poco. ¡Nos vemos pronto!" }, 400);
+    return c.json({ error: "Este QR ya venció o ya se usó. Pide uno nuevo en caja." }, 400);
+  }
+  return c.json({ ok: true });
 });
 
-// Imágenes de premios: cualquiera que haya iniciado sesión; el resto de archivos, solo quien los subió
+// Imágenes privadas: solo clientes autenticados y archivos propios o ligados a premios activos.
 app.get("/app-api/files/:key", async (c) => {
-	const user = await auth(c).user();
-	if (!user) return c.json({ error: "Inicia sesión" }, 401);
-	const sql = neon(c.env.DATABASE_URL);
-	const [file] = await sql`
-		SELECT * FROM files WHERE key = ${c.req.param("key")}
-		AND (owner_id = ${user.id} OR EXISTS (SELECT 1 FROM rewards r WHERE r.image_key = files.key AND r.active))`;
-	const object = file && (await c.env.BUCKET.get(`files/${file.key}`));
-	if (!object) return c.json({ error: "Not found" }, 404);
-	return new Response(object.body, {
-		headers: {
-			"Content-Type": file.content_type,
-			"X-Content-Type-Options": "nosniff",
-			"Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-			"Content-Security-Policy": "default-src 'none'; sandbox",
-			"Cache-Control": "private, max-age=300",
-		},
-	});
+  const user = await auth(c).user();
+  if (!user) return c.json({ error: "Inicia sesión" }, 401);
+  const db = admin(c);
+  const key = c.req.param("key");
+  const { data: file, error } = await db.from("files").select("*").eq("key", key).maybeSingle();
+  if (error) throw error;
+  if (!file) return c.json({ error: "Not found" }, 404);
+
+  const [{ data: owned }, { data: reward }] = await Promise.all([
+    db.from("files").select("key").eq("key", key).eq("owner_id", user.id).maybeSingle(),
+    db.from("rewards").select("id").eq("image_key", key).eq("active", true).limit(1).maybeSingle(),
+  ]);
+  if (!owned && !reward) return c.json({ error: "Not found" }, 404);
+
+  const { data: blob, error: storageError } = await db.storage.from("kei-lea-rewards").download(key);
+  if (storageError || !blob) return c.json({ error: "Not found" }, 404);
+  return new Response(blob, {
+    headers: {
+      "Content-Type": file.content_type,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cache-Control": "private, max-age=300",
+    },
+  });
 });
 
 export default app;
