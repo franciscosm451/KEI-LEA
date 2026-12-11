@@ -1,0 +1,54 @@
+/* Tema japonés: papel washi, tinta sumi. El acento (bermellón) viene del proyecto. */
+:root {
+  --color-background: oklch(95.5% 0.014 85);
+  --color-surface: oklch(98.2% 0.008 85);
+  --color-raised: oklch(98.2% 0.008 85);
+  --color-inset: oklch(92.5% 0.018 82);
+  --color-primary: oklch(22% 0.012 60);
+  --color-secondary: oklch(44% 0.015 65);
+  --color-tertiary: oklch(60% 0.015 70);
+  --color-border-weak: oklch(92% 0.014 82);
+  --color-border: oklch(86% 0.02 78);
+  --color-border-strong: oklch(62% 0.03 70);
+  --color-sheet: oklch(98.2% 0.008 85);
+  --shadow-sm-base: 0 1px 2px 0 rgb(40 30 20 / 0.06);
+  --shadow-base: 0 1px 2px 0 rgb(40 30 20 / 0.06);
+  --shadow-md-base: 0 2px 4px 0 rgb(40 30 20 / 0.07);
+  --shadow-lg-base: 0 2px 8px -2px rgb(40 30 20 / 0.10);
+  --shadow-xl-base: 0 24px 48px -16px rgb(40 30 20 / 0.18);
+  --color-nav: var(--color-background);
+  --color-nav-line: transparent;
+  --theme-shadow-nav: 0 0 #0000;
+  --radius-content: 0.75rem;
+  --radius-btn: 9999px;
+  --type-title: 1.75rem;
+  --type-title-lh: 2.25rem;
+  --type-stat: 2rem;
+  --type-stat-lh: 2.5rem;
+}
+:root:where([data-scheme="dark"]) {
+  --color-background: oklch(16% 0.008 60);
+  --color-surface: oklch(21% 0.009 60);
+  --color-raised: oklch(24% 0.009 60);
+  --color-inset: rgb(245 235 220 / 0.06);
+  --color-primary: oklch(93% 0.012 85);
+  --color-secondary: oklch(74% 0.014 80);
+  --color-tertiary: oklch(56% 0.014 75);
+  --color-border-weak: rgb(245 235 220 / 0.08);
+  --color-border: rgb(245 235 220 / 0.14);
+  --color-border-strong: rgb(245 235 220 / 0.4);
+  --color-sheet: oklch(21% 0.009 60);
+  --shadow-sm-base: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow-base: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow-md-base: 0 2px 4px 0 rgb(0 0 0 / 0.4);
+  --shadow-xl-base: 0 25px 50px -12px rgb(0 0 0 / 0.7);
+  --shadow-lg-base: 0 2px 10px -2px rgb(0 0 0 / 0.5);
+}
+@media (width < 48rem) {
+  :root {
+    --color-background: oklch(95.5% 0.014 85);
+  }
+  :root:where([data-scheme="dark"]) {
+    --color-background: oklch(16% 0.008 60);
+  }
+}
