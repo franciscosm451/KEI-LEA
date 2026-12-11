@@ -117,8 +117,15 @@ export default function HomePage() {
 		if (card && !card.customer && !joining.current) {
 			joining.current = true;
 			apiFetch("/app-api/join", { method: "POST" })
-				.then(() => qc.invalidateQueries({ queryKey: ["card"] }))
-				.catch(() => {});
+				.then(async (response) => {
+					if (!response.ok) {
+						const result = await response.json().catch(() => ({}));
+						toast.error(result.error || "No se pudo vincular tu tarjeta.");
+						return;
+					}
+					await qc.invalidateQueries({ queryKey: ["card"] });
+				})
+				.catch(() => toast.error("No se pudo conectar con tu tarjeta. Inténtalo de nuevo."));
 		}
 	}, [card, qc]);
 
