@@ -12,7 +12,7 @@ Se sustituyeron las consultas de los servidores Hono de Tarjeta y Caja para que 
 - `apiFetch`, que envía el access token de Supabase a los endpoints Hono.
 - Tarjeta: lectura de tarjeta/saldo/movimientos, vinculación o creación de cliente por correo confirmado, registro de visitas y lectura privada de imágenes.
 - Caja: búsqueda y detalle de clientes, sellos, canjes, deshacer movimiento, códigos QR, CRUD de premios, archivos y personal.
-- Funciones SQL transaccionales para resolver clientes, otorgar sellos, canjear, registrar visitas, deshacer y generar QR.
+- Funciones SQL transaccionales para resolver clientes, otorgar sellos, canjear, registrar visitas, deshacer y generar QR; funciones de agregación de saldos ejecutadas en PostgreSQL.
 - Bucket privado `kei-lea-rewards` utilizado por el código de Storage.
 
 ## Variables de entorno
