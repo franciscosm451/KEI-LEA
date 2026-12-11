@@ -90,3 +90,13 @@ npm run migrate:historical -- --apply
 ```
 
 El script guarda el respaldo en migration-backups/ (excluido de Git), copia los objetos R2 files/<key> al bucket privado, y llama una función SQL transaccional que conserva IDs y fechas. Verifica conteos y saldos. Se detiene si el destino no está vacío o si el respaldo supera 4 MB; no importa usuarios ni contraseñas. El comando --apply solo debe ejecutarse después de verificar el archivo de respaldo y contar con autorización para el corte.
+### Provisionar cuentas de Auth para que los clientes restablezcan contraseña
+
+Después de importar y verificar las tarjetas, el script de provisionamiento crea cuentas Supabase Auth con contraseñas aleatorias que no se guardan ni se envían. No manda correos automáticamente. Las personas usan “Olvidé mi contraseña” en la app para recibir su enlace:
+
+```bash
+npm run provision:auth
+npm run provision:auth -- --apply
+```
+
+Los correos asociados a varias tarjetas se excluyen y se reportan para resolverlos manualmente antes de vincular historial. Configura primero el proveedor de correo y las URLs de redirección de Supabase Auth.
