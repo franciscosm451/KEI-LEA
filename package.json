@@ -7,7 +7,6 @@
     "react-router-dom": "7.18.2",
     "@tanstack/react-query": "5.102.3",
     "hono": "4.12.30",
-    "@neondatabase/serverless": "1.1.0",
     "jsqr": "1.4.0",
     "qrcode": "1.5.4",
     "@supabase/supabase-js": "2.120.0"
