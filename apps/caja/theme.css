@@ -1,54 +1,62 @@
-/* Tema japonés: papel washi, tinta sumi. El acento (bermellón) viene del proyecto. */
+/* KEIKEN — Showa kaiju poster: rojo serigrafía, papel crema y tinta negra. */
 :root {
-  --color-background: oklch(95.5% 0.014 85);
-  --color-surface: oklch(98.2% 0.008 85);
-  --color-raised: oklch(98.2% 0.008 85);
-  --color-inset: oklch(92.5% 0.018 82);
-  --color-primary: oklch(22% 0.012 60);
-  --color-secondary: oklch(44% 0.015 65);
-  --color-tertiary: oklch(60% 0.015 70);
-  --color-border-weak: oklch(92% 0.014 82);
-  --color-border: oklch(86% 0.02 78);
-  --color-border-strong: oklch(62% 0.03 70);
-  --color-sheet: oklch(98.2% 0.008 85);
-  --shadow-sm-base: 0 1px 2px 0 rgb(40 30 20 / 0.06);
-  --shadow-base: 0 1px 2px 0 rgb(40 30 20 / 0.06);
-  --shadow-md-base: 0 2px 4px 0 rgb(40 30 20 / 0.07);
-  --shadow-lg-base: 0 2px 8px -2px rgb(40 30 20 / 0.10);
-  --shadow-xl-base: 0 24px 48px -16px rgb(40 30 20 / 0.18);
+  color-scheme: light;
+  --color-background: #f2e8c8;
+  --color-surface: #fff5d9;
+  --color-raised: #fff8e6;
+  --color-inset: #e8d9ad;
+  --color-primary: #17120f;
+  --color-secondary: #51443a;
+  --color-tertiary: #85745f;
+  --color-border-weak: #e9d9ad;
+  --color-border: #d6c397;
+  --color-border-strong: #9b8561;
+  --color-sheet: #fff5d9;
+  --shadow-sm-base: 0 1px 2px 0 rgb(24 14 8 / 0.08);
+  --shadow-base: 0 2px 3px 0 rgb(24 14 8 / 0.08);
+  --shadow-md-base: 0 3px 7px -2px rgb(24 14 8 / 0.12);
+  --shadow-lg-base: 0 7px 18px -6px rgb(24 14 8 / 0.16);
+  --shadow-xl-base: 0 24px 48px -16px rgb(24 14 8 / 0.22);
   --color-nav: var(--color-background);
-  --color-nav-line: transparent;
-  --theme-shadow-nav: 0 0 #0000;
-  --radius-content: 0.75rem;
-  --radius-btn: 9999px;
-  --type-title: 1.75rem;
-  --type-title-lh: 2.25rem;
-  --type-stat: 2rem;
-  --type-stat-lh: 2.5rem;
+  --color-nav-line: #d6c397;
+  --theme-shadow-nav: 0 2px 0 rgb(23 18 15 / 0.08);
+  --radius-content: 0.65rem;
+  --radius-btn: 0.4rem;
+  --type-title: 1.8rem;
+  --type-title-lh: 2.2rem;
+  --type-stat: 2.2rem;
+  --type-stat-lh: 2.6rem;
 }
 :root:where([data-scheme="dark"]) {
-  --color-background: oklch(16% 0.008 60);
-  --color-surface: oklch(21% 0.009 60);
-  --color-raised: oklch(24% 0.009 60);
-  --color-inset: rgb(245 235 220 / 0.06);
-  --color-primary: oklch(93% 0.012 85);
-  --color-secondary: oklch(74% 0.014 80);
-  --color-tertiary: oklch(56% 0.014 75);
-  --color-border-weak: rgb(245 235 220 / 0.08);
-  --color-border: rgb(245 235 220 / 0.14);
-  --color-border-strong: rgb(245 235 220 / 0.4);
-  --color-sheet: oklch(21% 0.009 60);
+  color-scheme: dark;
+  --color-background: #171312;
+  --color-surface: #241c19;
+  --color-raised: #30231f;
+  --color-inset: #382923;
+  --color-primary: #f5e9c8;
+  --color-secondary: #d2bea0;
+  --color-tertiary: #a58f73;
+  --color-border-weak: #3b2e27;
+  --color-border: #564235;
+  --color-border-strong: #92775a;
+  --color-sheet: #241c19;
   --shadow-sm-base: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-  --shadow-base: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-  --shadow-md-base: 0 2px 4px 0 rgb(0 0 0 / 0.4);
-  --shadow-xl-base: 0 25px 50px -12px rgb(0 0 0 / 0.7);
-  --shadow-lg-base: 0 2px 10px -2px rgb(0 0 0 / 0.5);
+  --shadow-base: 0 2px 3px 0 rgb(0 0 0 / 0.45);
+  --shadow-md-base: 0 3px 7px -2px rgb(0 0 0 / 0.5);
+  --shadow-lg-base: 0 7px 18px -6px rgb(0 0 0 / 0.55);
+  --shadow-xl-base: 0 24px 48px -16px rgb(0 0 0 / 0.7);
+  --color-nav-line: #3b2e27;
 }
-@media (width < 48rem) {
-  :root {
-    --color-background: oklch(95.5% 0.014 85);
-  }
-  :root:where([data-scheme="dark"]) {
-    --color-background: oklch(16% 0.008 60);
-  }
+html, body {
+  background-color: var(--color-background);
+}
+body {
+  background-image:
+    radial-gradient(circle, rgb(94 57 34 / 0.10) 0.7px, transparent 0.9px),
+    linear-gradient(135deg, rgb(255 255 255 / 0.12), transparent 55%);
+  background-size: 5px 5px, 100% 100%;
+}
+::selection {
+  color: #fff5d9;
+  background: #ef262d;
 }
