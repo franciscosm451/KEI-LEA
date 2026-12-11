@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../shared/api";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
@@ -24,14 +25,14 @@ const hora = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "nume
 const eventLabel = (e: EventRow) => (e.kind === "stamp" ? "Sello" : e.kind === "visit" ? "Visita por QR" : `Canje: ${e.reward_name ?? "premio"}`);
 
 async function api(path: string, method: string, body?: unknown) {
-	const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+	const res = await apiFetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
 	const data = await res.json().catch(() => ({}));
 	if (!res.ok) throw new Error(data.error || "No se pudo completar");
 	return data;
 }
 
 async function uploadImage(file: File): Promise<string> {
-	const res = await fetch("/app-api/files", {
+	const res = await apiFetch("/app-api/files", {
 		method: "POST",
 		headers: { "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name) },
 		body: file,
@@ -81,7 +82,7 @@ function VisitQR() {
 function CustomerPanel({ id, onBack }: { id: string; onBack: () => void }) {
 	const qc = useQueryClient();
 	const [busy, setBusy] = useState(false);
-	const { data, isLoading } = useQuery<Detail>({ queryKey: ["customer", id], queryFn: () => fetch(`/app-api/customers/${id}`).then((r) => r.json()) });
+	const { data, isLoading } = useQuery<Detail>({ queryKey: ["customer", id], queryFn: () => apiFetch(`/app-api/customers/${id}`).then((r) => r.json()) });
 
 	async function run(fn: () => Promise<unknown>, ok: string) {
 		setBusy(true);
@@ -182,7 +183,7 @@ function Find() {
 	const term = q.trim();
 	const { data: hits, isFetching } = useQuery<Hit[]>({
 		queryKey: ["hits", term],
-		queryFn: () => fetch(`/app-api/customers?q=${encodeURIComponent(term)}`).then((r) => r.json()),
+		queryFn: () => apiFetch(`/app-api/customers?q=${encodeURIComponent(term)}`).then((r) => r.json()),
 		enabled: term.length >= 2,
 	});
 
@@ -230,7 +231,7 @@ function Find() {
 type Recent = { id: string; name: string; email: string | null; code: string; created_at: string; balance: number; last_visit: string | null };
 
 function CustomersAdmin() {
-	const { data, isLoading } = useQuery<Recent[]>({ queryKey: ["recent-customers"], queryFn: () => fetch("/app-api/customers/recent").then((r) => r.json()) });
+	const { data, isLoading } = useQuery<Recent[]>({ queryKey: ["recent-customers"], queryFn: () => apiFetch("/app-api/customers/recent").then((r) => r.json()) });
 	const list = data ?? [];
 	return (
 		<div className="space-y-4">
@@ -273,7 +274,7 @@ const COST_CHIPS = [3, 5, 8, 10, 15];
 
 function RewardsAdmin() {
 	const qc = useQueryClient();
-	const { data: rewards } = useQuery<Reward[]>({ queryKey: ["rewards"], queryFn: () => fetch("/app-api/rewards").then((r) => r.json()) });
+	const { data: rewards } = useQuery<Reward[]>({ queryKey: ["rewards"], queryFn: () => apiFetch("/app-api/rewards").then((r) => r.json()) });
 	const [draft, setDraft] = useState<Draft | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -449,7 +450,7 @@ function RewardsAdmin() {
 function TeamAdmin() {
 	const qc = useQueryClient();
 	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => session.get() });
-	const { data: staff } = useQuery<StaffRow[]>({ queryKey: ["staff"], queryFn: () => fetch("/app-api/staff").then((r) => r.json()) });
+	const { data: staff } = useQuery<StaffRow[]>({ queryKey: ["staff"], queryFn: () => apiFetch("/app-api/staff").then((r) => r.json()) });
 	const [email, setEmail] = useState("");
 	const [role, setRole] = useState<"admin" | "staff">("staff");
 
@@ -508,7 +509,7 @@ function TeamAdmin() {
 
 export default function HomePage() {
 	const [tab, setTab] = useState<Tab>("stamps");
-	const { data: access, isLoading } = useQuery<{ role: "admin" | "staff" | null }>({ queryKey: ["access"], queryFn: () => fetch("/app-api/access").then((r) => r.json()) });
+	const { data: access, isLoading } = useQuery<{ role: "admin" | "staff" | null }>({ queryKey: ["access"], queryFn: () => apiFetch("/app-api/access").then((r) => r.json()) });
 	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => session.get() });
 	const isAdmin = access?.role === "admin";
 
