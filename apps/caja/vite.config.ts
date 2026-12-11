@@ -8,5 +8,5 @@ export default defineConfig({
  plugins: [react()],
  envDir: resolve(here, "../.."),
  server: { host: "0.0.0.0", port: 5174, proxy: { "/app-api": "http://localhost:8788" } },
- build: { outDir: resolve(here, "dist"), emptyOutDir: true },
+ build: { outDir: resolve(here, "public"), emptyOutDir: true },
 });
