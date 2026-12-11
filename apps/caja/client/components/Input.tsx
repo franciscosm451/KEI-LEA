@@ -1,1 +1,1 @@
-export { Input } from "../../tarjeta/client/components/Input";
+export { Input } from "../../../tarjeta/client/components/Input";
