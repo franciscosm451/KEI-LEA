@@ -1,1 +1,1 @@
-export { Switch } from "../../tarjeta/client/components/Switch";
+export { Switch } from "../../../tarjeta/client/components/Switch";
