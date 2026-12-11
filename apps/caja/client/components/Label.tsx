@@ -1,1 +1,1 @@
-export { Label } from "../../tarjeta/client/components/Label";
+export { Label } from "../../../tarjeta/client/components/Label";
