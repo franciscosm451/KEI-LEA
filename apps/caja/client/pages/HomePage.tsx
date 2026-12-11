@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { ArrowLeft, Gift, ImagePlus, Pencil, Plus, QrCode, RefreshCw, Trash2, Undo2 } from "lucide-react";
-import { session } from "../../auth";
+import { getCurrentUser } from "../../../shared/auth-client";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { Label } from "../components/Label";
@@ -449,7 +449,7 @@ function RewardsAdmin() {
 
 function TeamAdmin() {
 	const qc = useQueryClient();
-	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => session.get() });
+	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => getCurrentUser() });
 	const { data: staff } = useQuery<StaffRow[]>({ queryKey: ["staff"], queryFn: () => apiFetch("/app-api/staff").then((r) => r.json()) });
 	const [email, setEmail] = useState("");
 	const [role, setRole] = useState<"admin" | "staff">("staff");
