@@ -1,6 +1,6 @@
 import { Hono } from "hono";
-import { createSupabaseAdmin } from "../shared/supabase-server";
-import { auth } from "./auth";
+import { createSupabaseAdmin } from "../shared/supabase-server.js";
+import { auth } from "./auth.js";
 
 type Env = { Bindings: {
   SUPABASE_URL: string;
