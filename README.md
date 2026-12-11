@@ -1,31 +1,72 @@
-# Tarjeta de lealtad: Manga Café & Ramen
+# KEI-LEA · Tarjeta y Caja
 
-Dos apps que comparten una base de datos:
+KEI-LEA contiene dos aplicaciones React que comparten una API Hono y una base PostgreSQL en Supabase:
 
-- **apps/tarjeta**: "Mi tarjeta", para clientes. Sellos, QR de visita, premios e inicio de sesión con correo.
-- **apps/caja**: "Caja", para el personal y la administración. Da sellos, canjea premios, muestra el QR de visita, administra premios, clientes y equipo.
+- **Tarjeta** (apps/tarjeta): cuenta del cliente, saldo, movimientos, premios y escáner QR de visita.
+- **Caja** (apps/caja): registro de sellos, canjes, clientes, códigos QR, premios y equipo.
 
-## Dónde cambiar cada cosa
+## Stack
+- React + Vite + Tailwind CSS
+- Hono sobre Node.js
+- Supabase Auth, Postgres y Storage
+- React Query para datos de la interfaz
 
-| Qué | Dónde |
-|---|---|
-| Colores, sombras, radios | `apps/*/theme.css` (variables `--color-*`) |
-| Color de acento (bermellón) | Ajustes del proyecto en Glide (`accent_color`, actualmente `#b7282e`) |
-| Nombre del local y eslogan | `apps/tarjeta/client/pages/HomePage.tsx` (encabezado, textos del japonés) |
-| Textos de Caja | `apps/caja/client/pages/HomePage.tsx` |
-| Reglas de sellos y visitas | `apps/*/server.ts` (visita cada 20 horas, QR de 3 minutos, máximo 10 sellos por cobro) |
-| Imágenes de premios | Subidas desde Caja > Premios (se guardan en el almacenamiento, no en el código) |
-| Logo | Hoy no hay un campo para logo; se agrega como imagen en el encabezado de `tarjeta` |
-| Esquema de la base de datos | `esquema_tarjeta_lealtad.sql` |
+Neon ya no se usa en los endpoints de la rama de migración.
 
-## Dependencias
+## Configuración local
+1. Instala Node.js 22 o superior.
+2. Copia .env.example a .env.
+3. Completa las variables:
 
-- `react`, `react-dom`, `react-router-dom`, `@tanstack/react-query`, `hono`, `@neondatabase/serverless`: base de la app.
-- `jsqr`: lee el QR con la cámara del teléfono.
-- `qrcode`: genera el QR en Caja.
+```env
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=sb_secret_...
+```
 
-## Lo que no está en este zip
+SUPABASE_SECRET_KEY es solo para el backend. Nunca debe llevar el prefijo VITE_.
 
-- `apps/*/auth.d.ts`, `client/auth.ts` y los componentes de interfaz (Button, Input, Dialog, etc.): los genera Glide y no se pueden copiar sin su proyecto.
-- Las conexiones: la base de datos, el almacenamiento de imágenes (BUCKET) y el inicio de sesión. En otra plataforma hay que volver a conectarlas.
-- Los archivos de Glide para publicar y los accesos de cada app.
+## Desarrollo
+```bash
+npm install
+npm run dev:tarjeta
+npm run dev:caja
+```
+Tarjeta se abre en http://localhost:5173 y Caja en http://localhost:5174. Las API se ejecutan en 8787 y 8788.
+
+## Compilar y ejecutar
+```bash
+npm run build:tarjeta
+npm run start:tarjeta
+npm run build:caja
+npm run start:caja
+```
+Cada servidor entrega su frontend compilado y sus rutas /app-api/* desde el mismo origen. Configura cada aplicación como un servicio Node independiente.
+
+## Autenticación
+- El acceso usa Supabase Auth con correo y contraseña.
+- El menú permite iniciar sesión, solicitar restablecimiento y cerrar sesión.
+- Los correos deben estar confirmados.
+- En Supabase Auth, agrega los dominios reales de Tarjeta y Caja a las URLs de redirección permitidas.
+- Los clientes históricos se vinculan por correo confirmado mediante account_links; si coincide con varias tarjetas, se detiene el vínculo.
+- El personal se autoriza mediante staff_members.role, no por metadatos editables del usuario.
+
+## Migraciones SQL
+Las migraciones están en supabase/migrations. El esquema usa RLS y revoca el acceso directo de anon y authenticated; Hono utiliza la clave privilegiada solo en servidor. Sellos, canjes, QR y deshacer movimiento usan funciones SQL transaccionales.
+
+## Datos históricos y corte
+**Todavía no se han importado datos desde Neon.** Antes de la migración real:
+1. Obtener y verificar un respaldo de Neon.
+2. Exportar clientes, premios, movimientos, personal, códigos y metadatos de archivos.
+3. Migrar objetos del bucket R2 (files/<key>) al bucket privado kei-lea-rewards.
+4. Importar conservando IDs, códigos y fechas; ajustar secuencias.
+5. Comparar conteos y saldos por cliente.
+6. Probar login, recuperación, roles, QR, canjes, archivos y rollback.
+7. Cambiar producción solo después de aprobar las pruebas.
+
+El repositorio no contiene credenciales de Neon ni del bucket R2. No guardes esas claves en GitHub; deben configurarse como secretos del entorno de migración.
+
+## Rama de trabajo
+Los cambios viven en feature/supabase-migration. No se hace merge a main automáticamente.
