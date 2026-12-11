@@ -9,11 +9,14 @@ type Env = { Bindings: {
 } };
 const app = new Hono<Env>();
 
-const admin = (c: any): any => createSupabaseAdmin({
-  SUPABASE_URL: c.env.SUPABASE_URL,
-  SUPABASE_PUBLISHABLE_KEY: c.env.SUPABASE_PUBLISHABLE_KEY,
-  SUPABASE_SECRET_KEY: c.env.SUPABASE_SECRET_KEY,
-}) as any;
+const admin = (c: any): any => {
+  const env = c.env ?? process.env;
+  return createSupabaseAdmin({
+    SUPABASE_URL: env.SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY,
+    SUPABASE_SECRET_KEY: env.SUPABASE_SECRET_KEY,
+  }) as any;
+};
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const IMAGE_MAX = 5 * 1024 * 1024;
