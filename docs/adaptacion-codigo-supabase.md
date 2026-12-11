@@ -1,15 +1,19 @@
 # Adaptación de KEI-LEA a Supabase
 
-Esta etapa prepara la capa común de Supabase sin cambiar el sistema productivo.
+## Estado de esta rama
 
-## Añadido en esta rama
+Se sustituyeron las consultas de los servidores Hono de Tarjeta y Caja para que usen Supabase en lugar de Neon. Los cambios están en `feature/supabase-migration`; no se han desplegado.
 
-- `@supabase/supabase-js` fijado a una versión exacta.
-- Tipos TypeScript generados desde el esquema real del proyecto `Keiken Tarjeta`.
+## Implementado en código
+
 - Cliente de navegador con clave publishable y persistencia/renovación de sesión.
-- Cliente administrativo de servidor y validación remota del token mediante Auth.
+- Validación del bearer token con Supabase Auth y exigencia de correo confirmado.
+- Cliente administrativo exclusivamente de servidor.
 - `apiFetch`, que envía el access token de Supabase a los endpoints Hono.
-- Acciones de autenticación: inicio con correo/contraseña, recuperación, cambio de contraseña, sesión y cierre.
+- Tarjeta: lectura de tarjeta/saldo/movimientos, vinculación o creación de cliente por correo confirmado, registro de visitas y lectura privada de imágenes.
+- Caja: búsqueda y detalle de clientes, sellos, canjes, deshacer movimiento, códigos QR, CRUD de premios, archivos y personal.
+- Funciones SQL transaccionales para resolver clientes, otorgar sellos, canjear, registrar visitas, deshacer y generar QR.
+- Bucket privado `kei-lea-rewards` utilizado por el código de Storage.
 
 ## Variables de entorno
 
@@ -20,33 +24,28 @@ Navegador (solo valores públicos):
 Servidor (secretos exclusivamente en el entorno de Hono):
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SECRET_KEY`
+- `SUPABASE_SECRET_KEY` (clave privilegiada solo servidor)
 
 No colocar `SUPABASE_SECRET_KEY` en variables `VITE_*`, archivos del cliente, commits ni capturas.
 
-## Pendiente antes de ejecutar la aplicación
+## Operaciones transaccionales
 
-El repositorio disponible es un snapshot incompleto exportado desde Glide. Faltan archivos generados por Glide, entre ellos la implementación original de `auth`, componentes UI y configuración de compilación/despliegue. Por ello, los módulos nuevos son una base de integración y no sustituyen esos archivos ausentes.
+La migración `20261212000000_transactional_operations.sql` agrega funciones que solo pueden ejecutar `service_role`. Las funciones revocan ejecución a `PUBLIC`, `anon` y `authenticated`. Las reglas preservadas son:
+- Máximo 10 sellos por cobro.
+- Una visita cada 20 horas y QR de un solo uso/3 minutos.
+- Canje con saldo suficiente y bloqueo por cliente para evitar doble canje concurrente.
+- Deshacer el último movimiento dentro de 30 minutos.
 
-Siguiente trabajo:
-1. Recuperar o reconstruir los módulos de autenticación/UI que no vienen en el repositorio.
-2. Añadir middleware Hono que valide `Authorization: Bearer` en cada solicitud.
-3. Reescribir los endpoints de Tarjeta y Caja para usar el cliente Supabase de servidor en lugar de Neon.
-4. Resolver identidad de cliente con `account_links`, conservando `customers.id` histórico.
-5. Mantener autorización de caja por `staff_members.supabase_user_id`/correo confirmado y rol; nunca usar `user_metadata` para conceder permisos.
-6. Configurar las rutas de recuperación de contraseña y probar enlaces de recuperación.
-7. Añadir pruebas de las reglas: QR de 3 minutos y un solo uso, una visita cada 20 horas, máximo 10 sellos por cobro, canje con saldo suficiente y deshacer en 30 minutos.
+## Pendiente antes de producción
+
+1. Aplicar y verificar la migración SQL en el proyecto Supabase de staging.
+2. Configurar las variables de entorno en el host de Hono y en el frontend.
+3. Recuperar o reconstruir los módulos UI/auth que faltan del snapshot exportado de Glide.
+4. Confirmar las rutas de recuperación de contraseña, redirecciones y plantillas de correo.
+5. Ejecutar build/typecheck y pruebas de integración de ambas aplicaciones.
+6. Exportar Neon con respaldo verificado, importar conservando IDs y validar conteos/saldos.
+7. Probar storage y autorización con cuentas reales de prueba antes del corte.
 
 ## Estado de datos y producción
 
-No se importaron datos, no se modificó Neon, no se cambió el proyecto Supabase de producción, no se desplegó la aplicación y no se tocó `main`. Todo el trabajo está en `feature/supabase-migration`.
-
-## Autenticación de backend añadida
-
-Se añadieron `apps/tarjeta/auth.ts` y `apps/caja/auth.ts`. Ambos validan el bearer token con Supabase Auth (`auth.getUser(token)`), exigen correo confirmado y solo cachean la identidad durante la petición actual. Los servidores ahora declaran `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` como bindings requeridos.
-
-Las rutas de Caja siguen consultando `staff_members.role` para autorizar acciones; no se confía en roles de metadata del usuario. La identidad de Supabase se valida, pero las consultas de negocio continúan temporalmente en Neon.
-
-## Límite de esta entrega
-
-Esta es una fase intermedia de autenticación, no la sustitución del almacenamiento. Los endpoints aún usan `@neondatabase/serverless` y `DATABASE_URL`. No apuntar la app a Supabase ni quitar Neon hasta completar y probar la migración de consultas/transacciones, storage y reglas concurrentes.
+No se importaron clientes, premios, movimientos, personal ni archivos. No se modificó Neon, no se desplegó la aplicación y no se tocó `main`. No hacer merge ni cambiar variables de producción hasta completar pruebas y tener aprobación expresa.
