@@ -14,7 +14,7 @@
     "provision:auth": "tsx scripts/provision-auth-users.ts"
   },
   "dependencies": {
-    "@hono/node-server": "1.19.19",
+    "@hono/node-server": "2.1.11",
     "@supabase/supabase-js": "2.120.0",
     "@tanstack/react-query": "5.102.3",
     "dotenv": "17.2.3",
