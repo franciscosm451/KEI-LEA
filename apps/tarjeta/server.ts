@@ -9,11 +9,11 @@ type Env = { Bindings: {
 } };
 const app = new Hono<Env>();
 
-const admin = (c: any) => createSupabaseAdmin({
+const admin = (c: any): any => createSupabaseAdmin({
   SUPABASE_URL: c.env.SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY: c.env.SUPABASE_PUBLISHABLE_KEY,
   SUPABASE_SECRET_KEY: c.env.SUPABASE_SECRET_KEY,
-});
+}) as any;
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function newCode() {
