@@ -1,6 +1,6 @@
 name: KEI-LEA CI
 permissions:
-  contents: write
+  contents: read
 on:
   push:
     branches: [feature/supabase-migration]
@@ -14,16 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --package-lock-only --ignore-scripts
-      - name: Commit dependency lockfile
-        run: |
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "chore: commit reproducible npm lockfile"
-            git push origin HEAD:${GITHUB_REF_NAME}
-          fi
+          cache: npm
       - run: npm ci --ignore-scripts
       - name: Dependency audit summary
         run: |
@@ -51,9 +42,3 @@ jobs:
           grep -q "Caja" /tmp/kei-caja.html
           curl -fsS http://localhost:8788/app-api/access | grep -q '"role":null'
 
-      - name: Upload reproducible npm lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: kei-lea-package-lock
-          path: package-lock.json
-          retention-days: 1
