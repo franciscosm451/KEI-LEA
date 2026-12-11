@@ -247,12 +247,13 @@ app.get("/app-api/files/:key", async (c) => {
   if (!user) return c.json({ error: "Inicia sesión" }, 401);
   const db = admin(c);
   const key = c.req.param("key");
-  const customerId = await (async () => {
-    const { data, error } = await db.from("account_links").select("customer_id").eq("supabase_user_id", user.id).maybeSingle();
-    if (error) throw error;
-    return data?.customer_id ?? null;
-  })();
-  const ownerIds = [user.id, ...(customerId ? [customerId] : [])];
+  const [{ data: customerLink, error: linkError }, { data: staffOwner, error: staffOwnerError }] = await Promise.all([
+    db.from("account_links").select("customer_id").eq("supabase_user_id", user.id).maybeSingle(),
+    db.from("staff_members").select("user_id").eq("supabase_user_id", user.id).maybeSingle(),
+  ]);
+  if (linkError) throw linkError;
+  if (staffOwnerError) throw staffOwnerError;
+  const ownerIds = [user.id, ...(customerLink?.customer_id ? [customerLink.customer_id] : []), ...(staffOwner?.user_id ? [staffOwner.user_id] : [])];
   const [{ data: file, error }, { data: reward, error: rewardError }, { data: owned, error: ownedError }] = await Promise.all([
     db.from("files").select("*").eq("key", key).maybeSingle(),
     db.from("rewards").select("id").eq("image_key", key).eq("active", true).limit(1).maybeSingle(),
@@ -282,7 +283,7 @@ app.get("/app-api/staff", async (c) => {
   if (error) throw error;
   return c.json((data ?? []).map((row: any) => ({
     email: row.email, name: row.name, role: row.role,
-    joined: Boolean(row.supabase_user_id || row.user_id),
+    joined: Boolean(row.supabase_user_id),
   })));
 });
 
