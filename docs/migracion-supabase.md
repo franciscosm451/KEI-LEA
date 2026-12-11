@@ -47,3 +47,24 @@ RLS está activado y el acceso directo de `anon` y `authenticated` está revocad
 ## Corte y rollback
 
 No cambiar variables de producción ni desactivar Neon hasta que staging pase todas las pruebas, se realice una exportación final consistente y exista un plan de reversión aprobado. No hacer merge a `main` sin autorización expresa.
+
+## Importación histórica preparada
+
+El archivo `scripts/migrate-neon-to-supabase.ts`:
+- Exporta y verifica un respaldo JSON local antes de escribir.
+- Verifica que las siete tablas destino estén vacías.
+- Copia los objetos R2 con clave `files/<key>` al bucket privado `kei-lea-rewards`.
+- Importa en una sola transacción PostgreSQL, conservando IDs, fechas, códigos y movimientos.
+- Recalibra secuencias y verifica conteos y saldos.
+- Se ejecuta en modo simulación por defecto; solo `--apply` escribe.
+- No importa contraseñas ni usuarios de Auth.
+
+Variables privadas requeridas para aplicar: `NEON_DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET_NAME` (las variables R2 solo si existen archivos).
+
+Comandos:
+```bash
+npm run migrate:historical
+npm run migrate:historical -- --apply
+```
+
+No se ha ejecutado la importación real porque el repositorio/conexión actual no contiene las credenciales de Neon ni del bucket R2. El destino continúa vacío.
