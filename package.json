@@ -14,20 +14,17 @@
     "provision:auth": "tsx scripts/provision-auth-users.ts"
   },
   "dependencies": {
-    "@hono/node-server": "1.19.6",
+    "@hono/node-server": "1.19.19",
     "@supabase/supabase-js": "2.120.0",
     "@tanstack/react-query": "5.102.3",
-    "concurrently": "9.2.1",
     "dotenv": "17.2.3",
-    "hono": "4.12.30",
+    "hono": "4.13.24",
     "jsqr": "1.4.0",
     "lucide-react": "0.468.0",
     "qrcode": "1.5.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "react-router-dom": "7.18.2",
-    "@neondatabase/serverless": "1.1.0",
-    "@aws-sdk/client-s3": "3.883.0"
+    "react-router-dom": "7.18.7"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
@@ -35,11 +32,14 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
     "autoprefixer": "10.4.21",
-    "postcss": "8.5.6",
+    "postcss": "8.5.34",
     "tailwindcss": "3.4.18",
     "tsx": "4.20.6",
     "typescript": "5.9.3",
-    "vite": "7.2.2",
-    "@types/qrcode": "1.5.5"
+    "vite": "7.3.8",
+    "@types/qrcode": "1.5.5",
+    "@aws-sdk/client-s3": "3.1189.0",
+    "@neondatabase/serverless": "1.1.0",
+    "concurrently": "9.2.5"
   }
 }
