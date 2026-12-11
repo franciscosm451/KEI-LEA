@@ -5,7 +5,7 @@ import { auth } from "./auth";
 types.setTypeParser(types.builtins.NUMERIC, (v) => Number(v));
 types.setTypeParser(types.builtins.DATE, (v) => v);
 
-type Env = { Bindings: { DATABASE_URL: string; BUCKET: any } };
+type Env = { Bindings: { DATABASE_URL: string; BUCKET: any; SUPABASE_URL: string; SUPABASE_PUBLISHABLE_KEY: string } };
 const app = new Hono<Env>();
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -16,7 +16,7 @@ function newCode() {
 }
 
 app.get("/app-api/card", async (c) => {
-	const u = auth(c).user();
+	const u = await auth(c).user();
 	if (!u) return c.json({ customer: null, balance: 0, rewards: [], events: [] });
 	const sql = neon(c.env.DATABASE_URL);
 	const [customer] = await sql`SELECT id, name, code FROM customers WHERE id = ${u.id}`;
@@ -30,7 +30,7 @@ app.get("/app-api/card", async (c) => {
 });
 
 app.post("/app-api/join", async (c) => {
-	const u = auth(c).user();
+	const u = await auth(c).user();
 	if (!u) return c.json({ ok: true });
 	const sql = neon(c.env.DATABASE_URL);
 	const name = u.name?.trim() || u.email.split("@")[0];
@@ -47,7 +47,7 @@ app.post("/app-api/join", async (c) => {
 
 // Escanear el QR de la caja: suma una visita (una cada 20 horas y cada QR se usa una sola vez)
 app.post("/app-api/visit", async (c) => {
-	const u = auth(c).user();
+	const u = await auth(c).user();
 	if (!u) return c.json({ error: "Inicia sesión para registrar tu visita" }, 401);
 	const body = await c.req.json().catch(() => ({}));
 	const token = String(body.token ?? "").trim().replace(/^VISITA:/, "");
@@ -72,7 +72,7 @@ app.post("/app-api/visit", async (c) => {
 
 // Imágenes de premios: cualquiera que haya iniciado sesión; el resto de archivos, solo quien los subió
 app.get("/app-api/files/:key", async (c) => {
-	const user = auth(c).user();
+	const user = await auth(c).user();
 	if (!user) return c.json({ error: "Inicia sesión" }, 401);
 	const sql = neon(c.env.DATABASE_URL);
 	const [file] = await sql`
