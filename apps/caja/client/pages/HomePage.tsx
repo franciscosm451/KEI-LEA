@@ -510,7 +510,7 @@ function TeamAdmin() {
 export default function HomePage() {
 	const [tab, setTab] = useState<Tab>("stamps");
 	const { data: access, isLoading } = useQuery<{ role: "admin" | "staff" | null }>({ queryKey: ["access"], queryFn: () => apiFetch("/app-api/access").then((r) => r.json()) });
-	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => session.get() });
+	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => getCurrentUser() });
 	const isAdmin = access?.role === "admin";
 
 	const tabs: [Tab, string][] = isAdmin
