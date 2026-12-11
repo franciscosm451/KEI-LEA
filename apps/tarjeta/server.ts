@@ -41,17 +41,16 @@ app.get("/app-api/card", async (c) => {
   if (rewardsError) throw rewardsError;
   if (!customerId) return c.json({ customer: null, balance: 0, rewards: rewards ?? [], events: [] });
 
-  const [{ data: customer, error: customerError }, { data: events, error: eventsError }, { data: totals, error: totalsError }] = await Promise.all([
+  const [{ data: customer, error: customerError }, { data: events, error: eventsError }] = await Promise.all([
     db.from("customers").select("id,name,code").eq("id", customerId).maybeSingle(),
     db.from("stamp_events").select("id,kind,amount,reward_name,created_at")
       .eq("customer_id", customerId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(15),
-    db.from("stamp_events").select("amount").eq("customer_id", customerId),
   ]);
   if (customerError) throw customerError;
   if (eventsError) throw eventsError;
-  if (totalsError) throw totalsError;
-  const balance = (totals ?? []).reduce((sum, row) => sum + row.amount, 0);
-  return c.json({ customer, balance, rewards: rewards ?? [], events: events ?? [] });
+  const { data: balance, error: balanceError } = await db.rpc("kei_customer_balance", { p_customer_id: customerId });
+  if (balanceError) throw balanceError;
+  return c.json({ customer, balance: balance ?? 0, rewards: rewards ?? [], events: events ?? [] });
 });
 
 app.post("/app-api/join", async (c) => {
