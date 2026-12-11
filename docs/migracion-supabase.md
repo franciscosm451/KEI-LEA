@@ -8,6 +8,7 @@ El esquema inicial y la capa de endpoints Supabase están preparados en la rama 
 
 - `supabase/migrations/20261211101611_initial_kei_lea_schema.sql`: esquema destino, RLS cerrado para acceso directo desde navegador y bucket privado.
 - `supabase/migrations/20261211102449_kei_lea_transactional_operations.sql`: funciones transaccionales de negocio.
+- `supabase/migrations/20261211102600_kei_lea_customer_balance_helpers.sql`: agregaciones de saldo/actividad en base de datos.
 - `apps/tarjeta/server.ts` y `apps/caja/server.ts`: endpoints usando Supabase.
 - `apps/shared/supabase-server.ts`: cliente administrativo solo servidor y verificación de token.
 - `esquema_tarjeta_lealtad.sql`: esquema histórico de Neon; se conserva como referencia.
