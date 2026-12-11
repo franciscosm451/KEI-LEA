@@ -33,7 +33,7 @@ async function getStaff(c: any): Promise<Staff | null> {
   // Vincula el registro preexistente por correo confirmado; no usa user_metadata para autorizar.
   const { data: byEmail, error: linkError } = await db.from("staff_members")
     .update({ supabase_user_id: u.id, ...(u.name ? { name: u.name } : {}) })
-    .eq("email", u.email).is("supabase_user_id", null)
+    .ilike("email", u.email).is("supabase_user_id", null)
     .select("email,user_id,supabase_user_id,name,role").maybeSingle();
   if (linkError) throw linkError;
   return byEmail
