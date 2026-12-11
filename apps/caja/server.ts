@@ -62,12 +62,11 @@ app.get("/app-api/customers", async (c) => {
     .limit(20);
   if (error) throw error;
   const ids = (data ?? []).map((row: any) => row.id);
-  const { data: events, error: eventError } = ids.length
-    ? await db.from("stamp_events").select("customer_id,amount").in("customer_id", ids)
+  const { data: summaries, error: summaryError } = ids.length
+    ? await db.rpc("kei_customer_summaries", { p_customer_ids: ids })
     : { data: [], error: null };
-  if (eventError) throw eventError;
-  const balances = new Map<string, number>();
-  for (const event of events ?? []) balances.set(event.customer_id, (balances.get(event.customer_id) ?? 0) + event.amount);
+  if (summaryError) throw summaryError;
+  const balances = new Map<string, number>((summaries ?? []).map((row: any) => [row.customer_id, row.balance]));
   return c.json((data ?? []).map((row: any) => ({ ...row, balance: balances.get(row.id) ?? 0 }))
     .sort((a: any, b: any) => Number(b.code.toUpperCase() === q.toUpperCase()) - Number(a.code.toUpperCase() === q.toUpperCase())));
 });
@@ -80,17 +79,13 @@ app.get("/app-api/customers/recent", async (c) => {
     .order("created_at", { ascending: false }).limit(200);
   if (error) throw error;
   const ids = (data ?? []).map((row: any) => row.id);
-  const { data: events, error: eventError } = ids.length
-    ? await db.from("stamp_events").select("customer_id,amount,created_at").in("customer_id", ids)
+  const { data: summaries, error: summaryError } = ids.length
+    ? await db.rpc("kei_customer_summaries", { p_customer_ids: ids })
     : { data: [], error: null };
-  if (eventError) throw eventError;
-  const totals = new Map<string, { balance: number; last_visit: string | null }>();
-  for (const event of events ?? []) {
-    const item = totals.get(event.customer_id) ?? { balance: 0, last_visit: null };
-    item.balance += event.amount;
-    if (!item.last_visit || event.created_at > item.last_visit) item.last_visit = event.created_at;
-    totals.set(event.customer_id, item);
-  }
+  if (summaryError) throw summaryError;
+  const totals = new Map<string, any>((summaries ?? []).map((row: any) => [row.customer_id, {
+    balance: row.balance, last_visit: row.last_activity,
+  }]));
   return c.json((data ?? []).map((row: any) => ({ ...row, ...(totals.get(row.id) ?? { balance: 0, last_visit: null }) })));
 });
 
@@ -99,19 +94,18 @@ app.get("/app-api/customers/:id", async (c) => {
   if (!s) return NO(c);
   const db = admin(c);
   const id = c.req.param("id");
-  const [{ data: customer, error }, { data: events, error: eventError }, { data: rewards, error: rewardError }, { data: totals, error: totalError }] = await Promise.all([
+  const [{ data: customer, error }, { data: events, error: eventError }, { data: rewards, error: rewardError }] = await Promise.all([
     db.from("customers").select("id,name,email,code").eq("id", id).maybeSingle(),
     db.from("stamp_events").select("id,kind,amount,reward_name,created_at").eq("customer_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(10),
     db.from("rewards").select("id,name,description,stamps_cost,image_key").eq("active", true).order("stamps_cost").order("id"),
-    db.from("stamp_events").select("amount").eq("customer_id", id),
   ]);
   if (error) throw error;
   if (eventError) throw eventError;
   if (rewardError) throw rewardError;
-  if (totalError) throw totalError;
   if (!customer) return c.json({ error: "No se encontró al cliente" }, 404);
-  const balance = (totals ?? []).reduce((sum: number, row: any) => sum + row.amount, 0);
-  return c.json({ customer, balance, events: events ?? [], rewards: rewards ?? [] });
+  const { data: balance, error: balanceError } = await db.rpc("kei_customer_balance", { p_customer_id: id });
+  if (balanceError) throw balanceError;
+  return c.json({ customer, balance: balance ?? 0, events: events ?? [], rewards: rewards ?? [] });
 });
 
 app.post("/app-api/stamp", async (c) => {
