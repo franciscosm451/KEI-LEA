@@ -70,3 +70,23 @@ El repositorio no contiene credenciales de Neon ni del bucket R2. No guardes esa
 
 ## Rama de trabajo
 Los cambios viven en feature/supabase-migration. No se hace merge a main automáticamente.
+## Migración de datos Neon → Supabase
+
+La herramienta scripts/migrate-neon-to-supabase.ts primero exporta un respaldo JSON local y verifica que el destino esté vacío. Sin --apply solo hace una simulación; nunca escribe en Neon. Para aplicar requiere además las credenciales R2 si existen archivos:
+
+```env
+NEON_DATABASE_URL=postgresql://...
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_...
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET_NAME=...
+```
+
+```bash
+npm run migrate:historical
+npm run migrate:historical -- --apply
+```
+
+El script guarda el respaldo en migration-backups/ (excluido de Git), copia los objetos R2 files/<key> al bucket privado, y llama una función SQL transaccional que conserva IDs y fechas. Verifica conteos y saldos. Se detiene si el destino no está vacío o si el respaldo supera 4 MB; no importa usuarios ni contraseñas. El comando --apply solo debe ejecutarse después de verificar el archivo de respaldo y contar con autorización para el corte.
