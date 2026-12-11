@@ -40,3 +40,13 @@ Siguiente trabajo:
 ## Estado de datos y producción
 
 No se importaron datos, no se modificó Neon, no se cambió el proyecto Supabase de producción, no se desplegó la aplicación y no se tocó `main`. Todo el trabajo está en `feature/supabase-migration`.
+
+## Autenticación de backend añadida
+
+Se añadieron `apps/tarjeta/auth.ts` y `apps/caja/auth.ts`. Ambos validan el bearer token con Supabase Auth (`auth.getUser(token)`), exigen correo confirmado y solo cachean la identidad durante la petición actual. Los servidores ahora declaran `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` como bindings requeridos.
+
+Las rutas de Caja siguen consultando `staff_members.role` para autorizar acciones; no se confía en roles de metadata del usuario. La identidad de Supabase se valida, pero las consultas de negocio continúan temporalmente en Neon.
+
+## Límite de esta entrega
+
+Esta es una fase intermedia de autenticación, no la sustitución del almacenamiento. Los endpoints aún usan `@neondatabase/serverless` y `DATABASE_URL`. No apuntar la app a Supabase ni quitar Neon hasta completar y probar la migración de consultas/transacciones, storage y reglas concurrentes.
