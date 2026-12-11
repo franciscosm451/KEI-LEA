@@ -5,7 +5,7 @@ import { auth } from "./auth";
 types.setTypeParser(types.builtins.NUMERIC, (v) => Number(v));
 types.setTypeParser(types.builtins.DATE, (v) => v);
 
-type Env = { Bindings: { DATABASE_URL: string; BUCKET: any } };
+type Env = { Bindings: { DATABASE_URL: string; BUCKET: any; SUPABASE_URL: string; SUPABASE_PUBLISHABLE_KEY: string } };
 const app = new Hono<Env>();
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
@@ -14,7 +14,7 @@ const IMAGE_MAX = 5 * 1024 * 1024;
 type Staff = { email: string; user_id: string | null; name: string | null; role: "admin" | "staff" };
 
 async function getStaff(c: any, sql: any): Promise<Staff | null> {
-	const u = auth(c).user();
+	const u = await auth(c).user();
 	if (!u) return null;
 	const [byId] = await sql`SELECT email, user_id, name, role FROM staff_members WHERE user_id = ${u.id}`;
 	if (byId) return byId;
@@ -187,7 +187,7 @@ app.post("/app-api/files", async (c) => {
 	let name = "imagen";
 	try { name = decodeURIComponent(c.req.header("X-File-Name") ?? "imagen").slice(0, 200); } catch {}
 	const key = crypto.randomUUID();
-	const user = auth(c).user();
+	const user = await auth(c).user();
 	await c.env.BUCKET.put(`files/${key}`, body, { httpMetadata: { contentType: type } });
 	await sql`INSERT INTO files (key, owner_id, name, content_type, byte_size) VALUES (${key}, ${user?.id ?? null}, ${name}, ${type}, ${body.byteLength})`;
 	return c.json({ key });
@@ -195,7 +195,7 @@ app.post("/app-api/files", async (c) => {
 
 // Las imágenes de premios las ve cualquiera que haya iniciado sesión; el resto de archivos, solo quien los subió
 app.get("/app-api/files/:key", async (c) => {
-	const user = auth(c).user();
+	const user = await auth(c).user();
 	if (!user) return c.json({ error: "Inicia sesión" }, 401);
 	const sql = neon(c.env.DATABASE_URL);
 	const [file] = await sql`
