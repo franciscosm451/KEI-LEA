@@ -1,247 +1,311 @@
 import { Hono } from "hono";
-import { neon, types } from "@neondatabase/serverless";
+import { createSupabaseAdmin } from "../../shared/supabase-server";
 import { auth } from "./auth";
 
-types.setTypeParser(types.builtins.NUMERIC, (v) => Number(v));
-types.setTypeParser(types.builtins.DATE, (v) => v);
-
-type Env = { Bindings: { DATABASE_URL: string; BUCKET: any; SUPABASE_URL: string; SUPABASE_PUBLISHABLE_KEY: string } };
+type Env = { Bindings: {
+  SUPABASE_URL: string;
+  SUPABASE_PUBLISHABLE_KEY: string;
+  SUPABASE_SECRET_KEY: string;
+} };
 const app = new Hono<Env>();
+
+const admin = (c: any): any => createSupabaseAdmin({
+  SUPABASE_URL: c.env.SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY: c.env.SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE_SECRET_KEY: c.env.SUPABASE_SECRET_KEY,
+}) as any;
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const IMAGE_MAX = 5 * 1024 * 1024;
 
-type Staff = { email: string; user_id: string | null; name: string | null; role: "admin" | "staff" };
+type Staff = { email: string; user_id: string; name: string | null; role: "admin" | "staff" };
 
-async function getStaff(c: any, sql: any): Promise<Staff | null> {
-	const u = await auth(c).user();
-	if (!u) return null;
-	const [byId] = await sql`SELECT email, user_id, name, role FROM staff_members WHERE user_id = ${u.id}`;
-	if (byId) return byId;
-	const [byEmail] = await sql`
-		UPDATE staff_members SET user_id = ${u.id}, name = COALESCE(name, ${u.name ?? null})
-		WHERE lower(email) = lower(${u.email}) AND user_id IS NULL RETURNING email, user_id, name, role`;
-	return byEmail ?? null;
+async function getStaff(c: any): Promise<Staff | null> {
+  const u = await auth(c).user();
+  if (!u) return null;
+  const db = admin(c);
+  const { data: linked, error } = await db.from("staff_members")
+    .select("email,user_id,supabase_user_id,name,role")
+    .eq("supabase_user_id", u.id).maybeSingle();
+  if (error) throw error;
+  if (linked) return { email: linked.email, user_id: u.id, name: linked.name, role: linked.role };
+
+  // Vincula el registro preexistente por correo confirmado; no usa user_metadata para autorizar.
+  const { data: byEmail, error: linkError } = await db.from("staff_members")
+    .update({ supabase_user_id: u.id, name: u.name })
+    .eq("email", u.email).is("supabase_user_id", null)
+    .select("email,user_id,supabase_user_id,name,role").maybeSingle();
+  if (linkError) throw linkError;
+  return byEmail
+    ? { email: byEmail.email, user_id: u.id, name: byEmail.name, role: byEmail.role }
+    : null;
 }
 
 const NO = (c: any) => c.json({ error: "No tienes acceso a esta acción" }, 403);
+const errorMessage = (error: any) => String(error?.message ?? "");
 
 app.get("/app-api/access", async (c) => {
-	const s = await getStaff(c, neon(c.env.DATABASE_URL));
-	return c.json({ role: s?.role ?? null });
+  const s = await getStaff(c);
+  return c.json({ role: s?.role ?? null });
 });
 
 // ---- Clientes ----
 app.get("/app-api/customers", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	if (!(await getStaff(c, sql))) return NO(c);
-	const q = (c.req.query("q") ?? "").trim();
-	if (q.length < 2) return c.json([]);
-	const like = `%${q}%`;
-	const rows = await sql`
-		SELECT c.id, c.name, c.email, c.code,
-			COALESCE((SELECT SUM(amount) FROM stamp_events e WHERE e.customer_id = c.id), 0)::int AS balance
-		FROM customers c
-		WHERE upper(c.code) = upper(${q}) OR c.name ILIKE ${like} OR c.email ILIKE ${like}
-		ORDER BY (upper(c.code) = upper(${q})) DESC, c.name LIMIT 20`;
-	return c.json(rows);
+  const s = await getStaff(c);
+  if (!s) return NO(c);
+  const q = (c.req.query("q") ?? "").trim();
+  if (q.length < 2) return c.json([]);
+  const db = admin(c);
+  const escaped = q.replace(/[%,]/g, " ");
+  const { data, error } = await db.from("customers")
+    .select("id,name,email,code").or(`code.ilike.${escaped},name.ilike.%${escaped}%,email.ilike.%${escaped}%`)
+    .limit(20);
+  if (error) throw error;
+  const ids = (data ?? []).map((row: any) => row.id);
+  const { data: events, error: eventError } = ids.length
+    ? await db.from("stamp_events").select("customer_id,amount").in("customer_id", ids)
+    : { data: [], error: null };
+  if (eventError) throw eventError;
+  const balances = new Map<string, number>();
+  for (const event of events ?? []) balances.set(event.customer_id, (balances.get(event.customer_id) ?? 0) + event.amount);
+  return c.json((data ?? []).map((row: any) => ({ ...row, balance: balances.get(row.id) ?? 0 }))
+    .sort((a: any, b: any) => Number(b.code.toUpperCase() === q.toUpperCase()) - Number(a.code.toUpperCase() === q.toUpperCase())));
 });
 
 app.get("/app-api/customers/recent", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	return c.json(await sql`
-		SELECT cu.id, cu.name, cu.email, cu.code, cu.created_at,
-			COALESCE((SELECT SUM(amount) FROM stamp_events e WHERE e.customer_id = cu.id), 0)::int AS balance,
-			(SELECT MAX(created_at) FROM stamp_events e WHERE e.customer_id = cu.id) AS last_visit
-		FROM customers cu ORDER BY cu.created_at DESC LIMIT 200`);
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const db = admin(c);
+  const { data, error } = await db.from("customers").select("id,name,email,code,created_at")
+    .order("created_at", { ascending: false }).limit(200);
+  if (error) throw error;
+  const ids = (data ?? []).map((row: any) => row.id);
+  const { data: events, error: eventError } = ids.length
+    ? await db.from("stamp_events").select("customer_id,amount,created_at").in("customer_id", ids)
+    : { data: [], error: null };
+  if (eventError) throw eventError;
+  const totals = new Map<string, { balance: number; last_visit: string | null }>();
+  for (const event of events ?? []) {
+    const item = totals.get(event.customer_id) ?? { balance: 0, last_visit: null };
+    item.balance += event.amount;
+    if (!item.last_visit || event.created_at > item.last_visit) item.last_visit = event.created_at;
+    totals.set(event.customer_id, item);
+  }
+  return c.json((data ?? []).map((row: any) => ({ ...row, ...(totals.get(row.id) ?? { balance: 0, last_visit: null }) })));
 });
 
 app.get("/app-api/customers/:id", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	if (!(await getStaff(c, sql))) return NO(c);
-	const id = c.req.param("id");
-	const [customer] = await sql`SELECT id, name, email, code FROM customers WHERE id = ${id}`;
-	if (!customer) return c.json({ error: "No se encontró al cliente" }, 404);
-	const [{ balance }] = await sql`SELECT COALESCE(SUM(amount), 0)::int AS balance FROM stamp_events WHERE customer_id = ${id}`;
-	const events = await sql`
-		SELECT id::text AS id, kind, amount, reward_name, created_at
-		FROM stamp_events WHERE customer_id = ${id} ORDER BY created_at DESC, id DESC LIMIT 10`;
-	const rewards = await sql`SELECT id::text AS id, name, description, stamps_cost, image_key FROM rewards WHERE active ORDER BY stamps_cost, id`;
-	return c.json({ customer, balance, events, rewards });
+  const s = await getStaff(c);
+  if (!s) return NO(c);
+  const db = admin(c);
+  const id = c.req.param("id");
+  const [{ data: customer, error }, { data: events, error: eventError }, { data: rewards, error: rewardError }, { data: totals, error: totalError }] = await Promise.all([
+    db.from("customers").select("id,name,email,code").eq("id", id).maybeSingle(),
+    db.from("stamp_events").select("id,kind,amount,reward_name,created_at").eq("customer_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(10),
+    db.from("rewards").select("id,name,description,stamps_cost,image_key").eq("active", true).order("stamps_cost").order("id"),
+    db.from("stamp_events").select("amount").eq("customer_id", id),
+  ]);
+  if (error) throw error;
+  if (eventError) throw eventError;
+  if (rewardError) throw rewardError;
+  if (totalError) throw totalError;
+  if (!customer) return c.json({ error: "No se encontró al cliente" }, 404);
+  const balance = (totals ?? []).reduce((sum: number, row: any) => sum + row.amount, 0);
+  return c.json({ customer, balance, events: events ?? [], rewards: rewards ?? [] });
 });
 
 app.post("/app-api/stamp", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (!s) return NO(c);
-	const { customerId, amount } = await c.req.json();
-	const n = Math.round(Number(amount));
-	if (!Number.isFinite(n) || n < 1 || n > 10) return c.json({ error: "Cantidad de sellos inválida" }, 400);
-	const rows = await sql`
-		INSERT INTO stamp_events (customer_id, kind, amount, staff_id)
-		SELECT id, 'stamp', ${n}, ${s.user_id} FROM customers WHERE id = ${String(customerId)} RETURNING id`;
-	if (rows.length === 0) return c.json({ error: "No se encontró al cliente" }, 404);
-	return c.json({ ok: true });
+  const s = await getStaff(c);
+  if (!s) return NO(c);
+  const body = await c.req.json().catch(() => ({}));
+  const n = Math.round(Number(body.amount));
+  if (!Number.isFinite(n) || n < 1 || n > 10) return c.json({ error: "Cantidad de sellos inválida" }, 400);
+  const { error } = await admin(c).rpc("kei_add_stamp", {
+    p_customer_id: String(body.customerId ?? ""), p_amount: n, p_staff_user_id: s.user_id,
+  });
+  if (error) return c.json({ error: errorMessage(error).includes("CUSTOMER_NOT_FOUND") ? "No se encontró al cliente" : "No se pudo registrar el movimiento" }, 400);
+  return c.json({ ok: true });
 });
 
 app.post("/app-api/redeem", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (!s) return NO(c);
-	const { customerId, rewardId } = await c.req.json();
-	const rows = await sql`
-		INSERT INTO stamp_events (customer_id, kind, amount, reward_id, reward_name, staff_id)
-		SELECT cu.id, 'redeem', -r.stamps_cost, r.id, r.name, ${s.user_id}
-		FROM customers cu, rewards r
-		WHERE cu.id = ${String(customerId)} AND r.id = ${String(rewardId)}::bigint AND r.active
-			AND COALESCE((SELECT SUM(amount) FROM stamp_events e WHERE e.customer_id = cu.id), 0) >= r.stamps_cost
-		RETURNING id`;
-	if (rows.length === 0) return c.json({ error: "No le alcanzan los sellos para ese premio" }, 400);
-	return c.json({ ok: true });
+  const s = await getStaff(c);
+  if (!s) return NO(c);
+  const body = await c.req.json().catch(() => ({}));
+  const rewardId = String(body.rewardId ?? "");
+  if (!/^\d+$/.test(rewardId)) return c.json({ error: "Premio inválido" }, 400);
+  const { error } = await admin(c).rpc("kei_redeem_reward", {
+    p_customer_id: String(body.customerId ?? ""), p_reward_id: rewardId, p_staff_user_id: s.user_id,
+  });
+  if (error) {
+    const message = errorMessage(error);
+    if (message.includes("INSUFFICIENT_STAMPS")) return c.json({ error: "No le alcanzan los sellos para ese premio" }, 400);
+    if (message.includes("REWARD_NOT_AVAILABLE")) return c.json({ error: "El premio ya no está disponible" }, 400);
+    return c.json({ error: "No se pudo realizar el canje" }, 400);
+  }
+  return c.json({ ok: true });
 });
 
 app.post("/app-api/undo", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	if (!(await getStaff(c, sql))) return NO(c);
-	const { customerId } = await c.req.json();
-	const rows = await sql`
-		DELETE FROM stamp_events WHERE id = (
-			SELECT id FROM stamp_events WHERE customer_id = ${String(customerId)} ORDER BY created_at DESC, id DESC LIMIT 1
-		) AND created_at > NOW() - INTERVAL '30 minutes' RETURNING id`;
-	if (rows.length === 0) return c.json({ error: "Solo se puede deshacer un movimiento de los últimos 30 minutos" }, 400);
-	return c.json({ ok: true });
+  const s = await getStaff(c);
+  if (!s) return NO(c);
+  const body = await c.req.json().catch(() => ({}));
+  const { error } = await admin(c).rpc("kei_undo_last_event", { p_customer_id: String(body.customerId ?? "") });
+  if (error) return c.json({ error: "Solo se puede deshacer el último movimiento de los últimos 30 minutos" }, 400);
+  return c.json({ ok: true });
 });
 
-// ---- QR de visita: el personal muestra un código de un solo uso que vence en 3 minutos ----
+// ---- QR de visita: código de un solo uso que vence en 3 minutos ----
 app.post("/app-api/visit-code", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (!s) return NO(c);
-	const token = crypto.randomUUID().replace(/-/g, "");
-	const [row] = await sql`
-		INSERT INTO visit_codes (token, staff_id, expires_at) VALUES (${token}, ${s.user_id}, NOW() + INTERVAL '3 minutes')
-		RETURNING expires_at`;
-	return c.json({ token, expiresAt: row.expires_at });
+  const s = await getStaff(c);
+  if (!s) return NO(c);
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  const { data, error } = await admin(c).rpc("kei_create_visit_code", {
+    p_token: token, p_staff_user_id: s.user_id,
+  });
+  if (error) throw error;
+  return c.json({ token, expiresAt: data });
 });
 
 // ---- Premios (solo administración) ----
 app.get("/app-api/rewards", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	return c.json(await sql`SELECT id::text AS id, name, description, stamps_cost, active, image_key FROM rewards ORDER BY stamps_cost, id`);
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const { data, error } = await admin(c).from("rewards")
+    .select("id,name,description,stamps_cost,active,image_key").order("stamps_cost").order("id");
+  if (error) throw error;
+  return c.json(data ?? []);
 });
 
 function rewardFields(b: any) {
-	const name = String(b.name ?? "").trim();
-	const description = String(b.description ?? "").trim() || null;
-	const cost = Math.round(Number(b.stampsCost));
-	const imageKey = b.imageKey ? String(b.imageKey) : null;
-	if (!name) return { error: "Escribe el nombre del premio" } as const;
-	if (!Number.isFinite(cost) || cost < 1 || cost > 100) return { error: "Los sellos deben ser entre 1 y 100" } as const;
-	return { name, description, cost, active: b.active !== false, imageKey } as const;
+  const name = String(b.name ?? "").trim();
+  const description = String(b.description ?? "").trim() || null;
+  const cost = Math.round(Number(b.stampsCost));
+  const imageKey = b.imageKey ? String(b.imageKey) : null;
+  if (!name) return { error: "Escribe el nombre del premio" } as const;
+  if (!Number.isFinite(cost) || cost < 1 || cost > 100) return { error: "Los sellos deben ser entre 1 y 100" } as const;
+  return { name, description, cost, active: b.active !== false, imageKey } as const;
 }
 
 app.post("/app-api/rewards", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	const f = rewardFields(await c.req.json());
-	if ("error" in f) return c.json({ error: f.error }, 400);
-	await sql`INSERT INTO rewards (name, description, stamps_cost, active, image_key) VALUES (${f.name}, ${f.description}, ${f.cost}, ${f.active}, ${f.imageKey})`;
-	return c.json({ ok: true });
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const f = rewardFields(await c.req.json());
+  if ("error" in f) return c.json({ error: f.error }, 400);
+  const { error } = await admin(c).from("rewards").insert({
+    name: f.name, description: f.description, stamps_cost: f.cost, active: f.active, image_key: f.imageKey,
+  });
+  if (error) throw error;
+  return c.json({ ok: true });
 });
 
 app.put("/app-api/rewards/:id", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	const f = rewardFields(await c.req.json());
-	if ("error" in f) return c.json({ error: f.error }, 400);
-	await sql`UPDATE rewards SET name = ${f.name}, description = ${f.description}, stamps_cost = ${f.cost}, active = ${f.active},
-		image_key = ${f.imageKey}, updated_at = NOW() WHERE id = ${c.req.param("id")}::bigint`;
-	return c.json({ ok: true });
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const f = rewardFields(await c.req.json());
+  if ("error" in f) return c.json({ error: f.error }, 400);
+  const { error } = await admin(c).from("rewards").update({
+    name: f.name, description: f.description, stamps_cost: f.cost, active: f.active,
+    image_key: f.imageKey, updated_at: new Date().toISOString(),
+  }).eq("id", c.req.param("id"));
+  if (error) throw error;
+  return c.json({ ok: true });
 });
 
 app.delete("/app-api/rewards/:id", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	await sql`DELETE FROM rewards WHERE id = ${c.req.param("id")}::bigint`;
-	return c.json({ ok: true });
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const { error } = await admin(c).from("rewards").delete().eq("id", c.req.param("id"));
+  if (error) throw error;
+  return c.json({ ok: true });
 });
 
-// ---- Imágenes de premios ----
+// ---- Imágenes de premios en Supabase Storage privado ----
 app.post("/app-api/files", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	const type = (c.req.header("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
-	if (!IMAGE_TYPES.has(type)) return c.json({ error: "Solo se aceptan imágenes JPG, PNG, WEBP o GIF" }, 415);
-	const length = Number(c.req.header("Content-Length") ?? 0);
-	if (!(length > 0) || length > IMAGE_MAX) return c.json({ error: "La imagen debe pesar menos de 5 MB" }, 413);
-	const body = await c.req.arrayBuffer();
-	if (!body.byteLength || body.byteLength > IMAGE_MAX) return c.json({ error: "La imagen debe pesar menos de 5 MB" }, 413);
-	let name = "imagen";
-	try { name = decodeURIComponent(c.req.header("X-File-Name") ?? "imagen").slice(0, 200); } catch {}
-	const key = crypto.randomUUID();
-	const user = await auth(c).user();
-	await c.env.BUCKET.put(`files/${key}`, body, { httpMetadata: { contentType: type } });
-	await sql`INSERT INTO files (key, owner_id, name, content_type, byte_size) VALUES (${key}, ${user?.id ?? null}, ${name}, ${type}, ${body.byteLength})`;
-	return c.json({ key });
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const type = (c.req.header("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!IMAGE_TYPES.has(type)) return c.json({ error: "Solo se aceptan imágenes JPG, PNG, WEBP o GIF" }, 415);
+  const length = Number(c.req.header("Content-Length") ?? 0);
+  if (!(length > 0) || length > IMAGE_MAX) return c.json({ error: "La imagen debe pesar menos de 5 MB" }, 413);
+  const body = await c.req.arrayBuffer();
+  if (!body.byteLength || body.byteLength > IMAGE_MAX) return c.json({ error: "La imagen debe pesar menos de 5 MB" }, 413);
+  let name = "imagen";
+  try { name = decodeURIComponent(c.req.header("X-File-Name") ?? "imagen").slice(0, 200); } catch {}
+  const key = crypto.randomUUID();
+  const db = admin(c);
+  const { error: uploadError } = await db.storage.from("kei-lea-rewards").upload(key, body, {
+    contentType: type, upsert: false,
+  });
+  if (uploadError) throw uploadError;
+  const u = await auth(c).user();
+  const { error: insertError } = await db.from("files").insert({
+    key, owner_id: u?.id ?? null, name, content_type: type, byte_size: body.byteLength,
+  });
+  if (insertError) {
+    await db.storage.from("kei-lea-rewards").remove([key]);
+    throw insertError;
+  }
+  return c.json({ key });
 });
 
-// Las imágenes de premios las ve cualquiera que haya iniciado sesión; el resto de archivos, solo quien los subió
 app.get("/app-api/files/:key", async (c) => {
-	const user = await auth(c).user();
-	if (!user) return c.json({ error: "Inicia sesión" }, 401);
-	const sql = neon(c.env.DATABASE_URL);
-	const [file] = await sql`
-		SELECT * FROM files WHERE key = ${c.req.param("key")}
-		AND (owner_id = ${user.id} OR EXISTS (SELECT 1 FROM rewards r WHERE r.image_key = files.key AND r.active))`;
-	const object = file && (await c.env.BUCKET.get(`files/${file.key}`));
-	if (!object) return c.json({ error: "Not found" }, 404);
-	return new Response(object.body, {
-		headers: {
-			"Content-Type": file.content_type,
-			"X-Content-Type-Options": "nosniff",
-			"Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-			"Content-Security-Policy": "default-src 'none'; sandbox",
-			"Cache-Control": "private, max-age=300",
-		},
-	});
+  const user = await auth(c).user();
+  if (!user) return c.json({ error: "Inicia sesión" }, 401);
+  const db = admin(c);
+  const key = c.req.param("key");
+  const [{ data: file, error }, { data: reward, error: rewardError }, { data: owned, error: ownedError }] = await Promise.all([
+    db.from("files").select("*").eq("key", key).maybeSingle(),
+    db.from("rewards").select("id").eq("image_key", key).eq("active", true).limit(1).maybeSingle(),
+    db.from("files").select("key").eq("key", key).eq("owner_id", user.id).maybeSingle(),
+  ]);
+  if (error) throw error;
+  if (rewardError) throw rewardError;
+  if (ownedError) throw ownedError;
+  if (!file || (!reward && !owned)) return c.json({ error: "Not found" }, 404);
+  const { data: blob, error: storageError } = await db.storage.from("kei-lea-rewards").download(key);
+  if (storageError || !blob) return c.json({ error: "Not found" }, 404);
+  return new Response(blob, { headers: {
+    "Content-Type": file.content_type,
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Cache-Control": "private, max-age=300",
+  } });
 });
 
 // ---- Personal (solo administración) ----
 app.get("/app-api/staff", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	return c.json(await sql`SELECT email, name, role, (user_id IS NOT NULL) AS joined FROM staff_members ORDER BY role, email`);
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const { data, error } = await admin(c).from("staff_members")
+    .select("email,name,role,user_id,supabase_user_id").order("role").order("email");
+  if (error) throw error;
+  return c.json((data ?? []).map((row: any) => ({
+    email: row.email, name: row.name, role: row.role,
+    joined: Boolean(row.supabase_user_id || row.user_id),
+  })));
 });
 
 app.post("/app-api/staff", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	const b = await c.req.json();
-	const email = String(b.email ?? "").trim().toLowerCase();
-	const role = b.role === "admin" ? "admin" : "staff";
-	if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return c.json({ error: "Escribe un correo válido" }, 400);
-	await sql`INSERT INTO staff_members (email, role) VALUES (${email}, ${role}) ON CONFLICT (email) DO UPDATE SET role = EXCLUDED.role`;
-	return c.json({ ok: true });
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const b = await c.req.json();
+  const email = String(b.email ?? "").trim().toLowerCase();
+  const role = b.role === "admin" ? "admin" : "staff";
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return c.json({ error: "Escribe un correo válido" }, 400);
+  const { error } = await admin(c).from("staff_members").upsert({ email, role }, { onConflict: "email" });
+  if (error) throw error;
+  return c.json({ ok: true });
 });
 
 app.delete("/app-api/staff", async (c) => {
-	const sql = neon(c.env.DATABASE_URL);
-	const s = await getStaff(c, sql);
-	if (s?.role !== "admin") return NO(c);
-	const email = (c.req.query("email") ?? "").toLowerCase();
-	if (email === s.email.toLowerCase()) return c.json({ error: "No puedes quitarte a ti mismo" }, 400);
-	await sql`DELETE FROM staff_members WHERE lower(email) = ${email}`;
-	return c.json({ ok: true });
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const email = (c.req.query("email") ?? "").toLowerCase();
+  if (email === s.email.toLowerCase()) return c.json({ error: "No puedes quitarte a ti mismo" }, 400);
+  const { error } = await admin(c).from("staff_members").delete().eq("email", email);
+  if (error) throw error;
+  return c.json({ ok: true });
 });
 
 export default app;
