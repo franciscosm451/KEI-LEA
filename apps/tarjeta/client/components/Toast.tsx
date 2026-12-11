@@ -2,7 +2,7 @@ import React,{useEffect,useState} from "react";
 type Item={id:number;kind:"success"|"error";message:string};
 const listeners=new Set<(item:Item)=>void>();let seq=0;
 function emit(kind:Item["kind"],message:string){const item={id:++seq,kind,message};listeners.forEach(fn=>fn(item));}
-export const toast={success:(message:string)=>emit("success",message),error:(message:string)=>emit("error",message)};
+export const toast=Object.assign((message:string)=>emit("success",message),{success:(message:string)=>emit("success",message),error:(message:string)=>emit("error",message)});
 export function Toaster({position="top-center"}:{position?:string}){
  const [items,setItems]=useState<Item[]>([]);
  useEffect(()=>{const fn=(item:Item)=>{setItems(v=>[...v,item]);window.setTimeout(()=>setItems(v=>v.filter(x=>x.id!==item.id)),3500)};listeners.add(fn);return()=>{listeners.delete(fn)}},[]);
