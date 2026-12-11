@@ -1,4 +1,21 @@
 /* KEIKEN — Showa kaiju poster: rojo serigrafía, papel crema y tinta negra. */
+@import url('https://fonts.googleapis.com/css2?family=Gasoek+One&display=swap');
+
+:root {
+  --font-display: "Gasoek One", "Arial Black", sans-serif;
+  --font-ui: "Century Gothic", CenturyGothic, AppleGothic, Arial, sans-serif;
+}
+body, button, input, textarea, select {
+  font-family: var(--font-ui);
+}
+.font-serif {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.015em;
+}
+.font-sans, .font-medium, .font-semibold, .font-bold {
+  font-family: var(--font-ui);
+}
 :root {
   color-scheme: light;
   --color-background: #f2e8c8;
