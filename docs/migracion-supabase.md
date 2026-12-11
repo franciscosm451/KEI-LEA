@@ -68,3 +68,14 @@ npm run migrate:historical -- --apply
 ```
 
 No se ha ejecutado la importación real porque el repositorio/conexión actual no contiene las credenciales de Neon ni del bucket R2. El destino continúa vacío.
+
+## Cuentas Supabase Auth y restablecimiento de contraseña
+
+Después de importar y validar los datos, `scripts/provision-auth-users.ts` puede crear una cuenta Auth para cada correo histórico único de clientes y personal. Genera contraseñas aleatorias que no se almacenan ni se envían. El usuario solicita su propio enlace con “Olvidé mi contraseña” desde la app.
+
+```bash
+npm run provision:auth
+npm run provision:auth -- --apply
+```
+
+El comando es simulación por defecto. Los correos ligados a más de una tarjeta se reportan y no se provisionan como clientes hasta resolver la duplicidad. Configura SMTP y las URLs de redirección permitidas en Supabase Auth antes de pedir restablecimientos.
