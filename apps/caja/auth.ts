@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { User } from "@supabase/supabase-js";
-import { verifySupabaseBearer } from "../shared/supabase-server";
+import { verifySupabaseBearer } from "../shared/supabase-server.js";
 
 type Bindings = {
   SUPABASE_URL?: string;
@@ -31,7 +31,7 @@ export function auth(c: Context<any>) {
             {
               SUPABASE_URL: env.SUPABASE_URL ?? "",
               SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY ?? "",
-            }
+            },
             c.req.header("Authorization"),
           );
           if (!verified) return null;
