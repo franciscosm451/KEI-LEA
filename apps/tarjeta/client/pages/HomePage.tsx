@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../shared/api";
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import jsQR from "jsqr";
@@ -10,11 +11,11 @@ type EventRow = { id: string; kind: "stamp" | "redeem" | "visit"; amount: number
 type Card = { customer: { id: string; name: string; code: string } | null; balance: number; rewards: Reward[]; events: EventRow[] };
 
 async function loadCard(): Promise<Card> {
-	return fetch("/app-api/card").then((r) => r.json());
+	return apiFetch("/app-api/card").then((r) => r.json());
 }
 
 async function api(path: string, method: string, body?: unknown) {
-	const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+	const res = await apiFetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
 	const data = await res.json().catch(() => ({}));
 	if (!res.ok) throw new Error(data.error || "No se pudo completar");
 	return data;
@@ -115,7 +116,7 @@ export default function HomePage() {
 	useEffect(() => {
 		if (card && !card.customer && !joining.current) {
 			joining.current = true;
-			fetch("/app-api/join", { method: "POST" })
+			apiFetch("/app-api/join", { method: "POST" })
 				.then(() => qc.invalidateQueries({ queryKey: ["card"] }))
 				.catch(() => {});
 		}
