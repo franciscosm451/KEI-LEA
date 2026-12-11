@@ -58,7 +58,7 @@ values ('admin@tudominio.com', 'Administrador', 'admin')
 on conflict (email) do update set name = excluded.name, role = 'admin';
 ```
 
-Los clientes deben recibir una cuenta de Supabase Auth creada/invitada por el administrador de proyecto. Al iniciar sesión en Tarjeta por primera vez, se crea automáticamente su tarjeta nueva con saldo cero. No se debe reutilizar una cuenta del personal como cuenta de cliente.
+Los clientes pueden crear su cuenta desde el botón “Crear una cuenta nueva” en Tarjeta. Si Supabase exige confirmar el correo, deben abrir el enlace recibido y después iniciar sesión. Al entrar por primera vez se crea automáticamente su tarjeta nueva con saldo cero. No se debe reutilizar una cuenta del personal como cuenta de cliente.
 
 ## Desarrollo
 ```bash
@@ -79,7 +79,7 @@ Cada servidor entrega su frontend compilado y sus rutas /app-api/* desde el mism
 
 ## Autenticación y privacidad
 - El acceso usa Supabase Auth con correo y contraseña.
-- El menú permite iniciar sesión, solicitar restablecimiento y cerrar sesión.
+- En Tarjeta, el menú permite crear cuenta, iniciar sesión, solicitar restablecimiento y cerrar sesión. En Caja, el personal inicia sesión con una cuenta previamente invitada por el administrador.
 - Los correos deben estar confirmados.
 - Los clientes crean una tarjeta nueva al entrar por primera vez; no se vincula historial anterior.
 - El personal se autoriza mediante `staff_members.role`, no por metadatos editables del usuario.
