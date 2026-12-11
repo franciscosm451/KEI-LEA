@@ -9,9 +9,7 @@
     "build:caja": "vite build --config apps/caja/vite.config.ts",
     "start:tarjeta": "tsx apps/tarjeta/index.ts",
     "start:caja": "tsx apps/caja/index.ts",
-    "typecheck": "tsc --noEmit",
-    "migrate:historical": "tsx scripts/migrate-neon-to-supabase.ts",
-    "provision:auth": "tsx scripts/provision-auth-users.ts"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
