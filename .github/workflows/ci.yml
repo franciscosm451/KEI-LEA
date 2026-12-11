@@ -13,6 +13,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts
+      - name: Dependency audit summary
+        run: |
+          npm audit --json > audit.json || true
+          node -e 'const a=require("./audit.json"); console.log("ALL",JSON.stringify(a.metadata?.vulnerabilities)); for (const [n,v] of Object.entries(a.vulnerabilities||{})) console.log(n,v.severity,"fix="+JSON.stringify(v.fixAvailable),"via="+v.via.map(x=>typeof x==="string"?x:x.title).join(";"))'
+          npm audit --omit=dev --json > audit-prod.json || true
+          node -e 'const a=require("./audit-prod.json"); console.log("PRODUCTION",JSON.stringify(a.metadata?.vulnerabilities)); for (const [n,v] of Object.entries(a.vulnerabilities||{})) console.log("PROD",n,v.severity,"fix="+JSON.stringify(v.fixAvailable))'
       - run: npm run typecheck
       - run: npm run build:tarjeta
       - run: npm run build:caja
