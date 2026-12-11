@@ -67,6 +67,7 @@ async function main() {
 
  const files = tables.files;
  const uploaded:string[]=[];
+ let dbImported=false;
  try {
   if(files.length) {
    const account=process.env.R2_ACCOUNT_ID, access=process.env.R2_ACCESS_KEY_ID;
@@ -89,6 +90,7 @@ async function main() {
    p_staff_members:tables.staff_members,p_visit_codes:tables.visit_codes,p_files:tables.files,
   });
   if(importError) throw importError;
+  dbImported=true;
   for(const name of tableNames) {
    if(Number(imported?.[name])!==counts[name]) throw new Error(`El conteo importado de ${name} no coincide con el respaldo.`);
   }
@@ -107,7 +109,7 @@ async function main() {
   console.log("Migración histórica importada y verificada:",imported);
   console.log("Los IDs históricos se conservaron. Las contraseñas no se migran: clientes y personal deberán usar Supabase Auth.");
  } catch(error) {
-  if(uploaded.length) {
+  if(uploaded.length && !dbImported) {
    const {error:cleanupError}=await db.storage.from("kei-lea-rewards").remove(uploaded);
    if(cleanupError) console.error("No se pudieron limpiar todos los objetos subidos:",cleanupError.message);
   }
