@@ -26,7 +26,7 @@ El proyecto Supabase `Keiken Tarjeta` está activo. El esquema de siete tablas e
 4. Registrar el correo del primer administrador en `staff_members` con rol `admin`.
 5. Crear/invitar el mismo correo desde Authentication → Users.
 6. Iniciar sesión en Caja para que el backend vincule la cuenta al registro de personal.
-7. Crear/invitar las cuentas de clientes desde Supabase Auth. Al entrar por primera vez en Tarjeta, `kei_resolve_customer` crea una tarjeta nueva con identificador Auth, código aleatorio y saldo cero.
+7. Los clientes crean su propia cuenta desde el botón “Crear una cuenta nueva” en Tarjeta. Tras confirmar el correo e iniciar sesión, `kei_resolve_customer` crea una tarjeta nueva con identificador Auth, código aleatorio y saldo cero.
 8. Desde Caja, cargar catálogo de premios, imágenes y demás personal.
 
 Ejemplo para el primer administrador:
