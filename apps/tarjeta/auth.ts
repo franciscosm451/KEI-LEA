@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { User } from "@supabase/supabase-js";
-import { verifySupabaseBearer } from "../shared/supabase-server";
+import { verifySupabaseBearer } from "../shared/supabase-server.js";
 
 type Bindings = {
   SUPABASE_URL?: string;
