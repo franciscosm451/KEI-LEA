@@ -30,7 +30,7 @@ No colocar `SUPABASE_SECRET_KEY` en variables `VITE_*`, archivos del cliente, co
 
 ## Operaciones transaccionales
 
-La migración `20261212000000_transactional_operations.sql` agrega funciones que solo pueden ejecutar `service_role`. Las funciones revocan ejecución a `PUBLIC`, `anon` y `authenticated`. Las reglas preservadas son:
+La migración `20261211102449_kei_lea_transactional_operations.sql` agrega funciones que solo pueden ejecutar `service_role`. Las funciones revocan ejecución a `PUBLIC`, `anon` y `authenticated`. Las reglas preservadas son:
 - Máximo 10 sellos por cobro.
 - Una visita cada 20 horas y QR de un solo uso/3 minutos.
 - Canje con saldo suficiente y bloqueo por cliente para evitar doble canje concurrente.
