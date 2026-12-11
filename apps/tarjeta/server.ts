@@ -102,7 +102,10 @@ app.get("/app-api/files/:key", async (c) => {
   if (!file) return c.json({ error: "Not found" }, 404);
 
   const customerId = await customerIdForUser(db, user.id);
-  const ownerIds = [user.id, ...(customerId ? [customerId] : [])];
+  const { data: staffOwner, error: staffOwnerError } = await db.from("staff_members")
+    .select("user_id").eq("supabase_user_id", user.id).maybeSingle();
+  if (staffOwnerError) throw staffOwnerError;
+  const ownerIds = [user.id, ...(customerId ? [customerId] : []), ...(staffOwner?.user_id ? [staffOwner.user_id] : [])];
   const [{ data: owned }, { data: reward }] = await Promise.all([
     db.from("files").select("key").eq("key", key).in("owner_id", ownerIds).maybeSingle(),
     db.from("rewards").select("id").eq("image_key", key).eq("active", true).limit(1).maybeSingle(),
