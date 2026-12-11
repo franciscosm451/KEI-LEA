@@ -1,14 +1,40 @@
 {
-  "name": "glide-app",
+  "name": "kei-lea",
+  "private": true,
   "type": "module",
+  "scripts": {
+    "dev:tarjeta": "concurrently -k \"tsx apps/tarjeta/index.ts\" \"vite --config apps/tarjeta/vite.config.ts\"",
+    "dev:caja": "concurrently -k \"tsx apps/caja/index.ts\" \"vite --config apps/caja/vite.config.ts\"",
+    "build:tarjeta": "vite build --config apps/tarjeta/vite.config.ts",
+    "build:caja": "vite build --config apps/caja/vite.config.ts",
+    "start:tarjeta": "tsx apps/tarjeta/index.ts",
+    "start:caja": "tsx apps/caja/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "react-router-dom": "7.18.2",
+    "@hono/node-server": "1.19.6",
+    "@supabase/supabase-js": "2.120.0",
     "@tanstack/react-query": "5.102.3",
+    "concurrently": "9.2.1",
+    "dotenv": "17.2.3",
     "hono": "4.12.30",
     "jsqr": "1.4.0",
+    "lucide-react": "0.468.0",
     "qrcode": "1.5.4",
-    "@supabase/supabase-js": "2.120.0"
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-router-dom": "7.18.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.1.1",
+    "autoprefixer": "10.4.21",
+    "postcss": "8.5.6",
+    "tailwindcss": "3.4.18",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vite": "7.2.2"
   }
 }
