@@ -101,8 +101,10 @@ app.get("/app-api/files/:key", async (c) => {
   if (error) throw error;
   if (!file) return c.json({ error: "Not found" }, 404);
 
+  const customerId = await customerIdForUser(db, user.id);
+  const ownerIds = [user.id, ...(customerId ? [customerId] : [])];
   const [{ data: owned }, { data: reward }] = await Promise.all([
-    db.from("files").select("key").eq("key", key).eq("owner_id", user.id).maybeSingle(),
+    db.from("files").select("key").eq("key", key).in("owner_id", ownerIds).maybeSingle(),
     db.from("rewards").select("id").eq("image_key", key).eq("active", true).limit(1).maybeSingle(),
   ]);
   if (!owned && !reward) return c.json({ error: "Not found" }, 404);
