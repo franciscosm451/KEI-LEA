@@ -1,1 +1,1 @@
-export { Textarea } from "../../tarjeta/client/components/Textarea";
+export { Textarea } from "../../../tarjeta/client/components/Textarea";
