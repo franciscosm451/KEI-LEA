@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createSupabaseAdmin } from "../../shared/supabase-server";
+import { createSupabaseAdmin } from "../shared/supabase-server";
 import { auth } from "./auth";
 
 type Env = { Bindings: {
