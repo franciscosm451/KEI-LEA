@@ -1,8 +1,10 @@
 import React,{useEffect,useState} from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { getCurrentUser,onAuthChange,sendPasswordRecovery,setNewPassword,signInWithEmail,signOut } from "../../../shared/auth-client";
 import type { User } from "@supabase/supabase-js";
 
 export function ProfileMenu({variant="avatar"}:{variant?:"avatar"}){
+ const qc=useQueryClient();
  const [user,setUser]=useState<User|null>(null);
  const [open,setOpen]=useState(false);
  const [mode,setMode]=useState<"login"|"recover"|"password">("login");
@@ -27,19 +29,19 @@ export function ProfileMenu({variant="avatar"}:{variant?:"avatar"}){
   try{
    if(mode==="login"){
     await signInWithEmail(email,password);
-    setUser(await getCurrentUser());setOpen(false);setPassword("");
+    setUser(await getCurrentUser());await qc.invalidateQueries();setOpen(false);setPassword("");
    }else if(mode==="recover"){
     await sendPasswordRecovery(email,window.location.origin);
     setMessage("Te enviamos un enlace para restablecer tu contraseña. Revisa tu correo.");
    }else{
     await setNewPassword(password);
-    setUser(await getCurrentUser());setOpen(false);setMode("login");setPassword("");
+    setUser(await getCurrentUser());await qc.invalidateQueries();setOpen(false);setMode("login");setPassword("");
     window.history.replaceState({},document.title,window.location.pathname);
    }
   }catch(err){setError(err instanceof Error?err.message:"No se pudo completar la operación.")}
   finally{setBusy(false)}
  }
- async function logout(){setBusy(true);try{await signOut();setUser(null);setOpen(false)}catch(err){setError(err instanceof Error?err.message:"No se pudo cerrar sesión")}finally{setBusy(false)}}
+ async function logout(){setBusy(true);try{await signOut();setUser(null);await qc.invalidateQueries();setOpen(false)}catch(err){setError(err instanceof Error?err.message:"No se pudo cerrar sesión")}finally{setBusy(false)}}
  const label=user?.email?.[0]?.toUpperCase()??"↗";
  return <div className="relative">
   <button type="button" aria-label={user?.email??"Iniciar sesión"} onClick={()=>{setError("");setMessage("");setOpen(v=>!v)}} className="flex size-10 items-center justify-center rounded-full border border-border bg-surface text-sm font-semibold text-primary shadow-sm">{label}</button>
