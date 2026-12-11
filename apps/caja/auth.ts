@@ -20,7 +20,7 @@ const requestUsers = new WeakMap<object, Promise<AppUser | null>>();
  * Verifies the bearer token remotely on every request and caches only within
  * this request. Staff authorization must still come from staff_members.role.
  */
-export function auth(c: Context<{ Bindings: Bindings }>) {
+export function auth(c: Context<any>) {
   return {
     user: async (): Promise<AppUser | null> => {
       let pending = requestUsers.get(c);
