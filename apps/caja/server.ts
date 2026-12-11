@@ -247,10 +247,16 @@ app.get("/app-api/files/:key", async (c) => {
   if (!user) return c.json({ error: "Inicia sesión" }, 401);
   const db = admin(c);
   const key = c.req.param("key");
+  const customerId = await (async () => {
+    const { data, error } = await db.from("account_links").select("customer_id").eq("supabase_user_id", user.id).maybeSingle();
+    if (error) throw error;
+    return data?.customer_id ?? null;
+  })();
+  const ownerIds = [user.id, ...(customerId ? [customerId] : [])];
   const [{ data: file, error }, { data: reward, error: rewardError }, { data: owned, error: ownedError }] = await Promise.all([
     db.from("files").select("*").eq("key", key).maybeSingle(),
     db.from("rewards").select("id").eq("image_key", key).eq("active", true).limit(1).maybeSingle(),
-    db.from("files").select("key").eq("key", key).eq("owner_id", user.id).maybeSingle(),
+    db.from("files").select("key").eq("key", key).in("owner_id", ownerIds).maybeSingle(),
   ]);
   if (error) throw error;
   if (rewardError) throw rewardError;
