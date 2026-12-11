@@ -1,14 +1,14 @@
 import React,{useEffect,useState} from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getCurrentUser,onAuthChange,sendPasswordRecovery,setNewPassword,signInWithEmail,signOut } from "../../../shared/auth-client";
+import { getCurrentUser,onAuthChange,sendPasswordRecovery,setNewPassword,signInWithEmail,signOut,signUpWithEmail } from "../../../shared/auth-client";
 import type { User } from "@supabase/supabase-js";
 
 export function ProfileMenu({variant="avatar"}:{variant?:"avatar"}){
  const qc=useQueryClient();
  const [user,setUser]=useState<User|null>(null);
  const [open,setOpen]=useState(false);
- const [mode,setMode]=useState<"login"|"recover"|"password">("login");
- const [email,setEmail]=useState("");
+ const [mode,setMode]=useState<"login"|"signup"|"recover"|"password">("login");
+ const [email,setEmail]=useState("");\n const [fullName,setFullName]=useState("");
  const [password,setPassword]=useState("");
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
@@ -49,12 +49,12 @@ export function ProfileMenu({variant="avatar"}:{variant?:"avatar"}){
    <div className="mb-3 flex items-center justify-between"><strong className="text-sm">{user?"Tu cuenta":"Mi cuenta"}</strong><button type="button" onClick={()=>setOpen(false)} className="text-secondary">✕</button></div>
    {user?<><p className="mb-3 break-all text-sm text-secondary">{user.email}</p><button type="button" onClick={logout} disabled={busy} className="w-full rounded-xl border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">{busy?"Cerrando…":"Cerrar sesión"}</button></>
    :<form onSubmit={submit} className="space-y-3">
-    <p className="text-xs text-secondary">{mode==="login"?"Inicia sesión con el correo de tu tarjeta.":mode==="recover"?"Te enviaremos un enlace para restablecer tu contraseña.":"Crea tu nueva contraseña."}</p>
-    {mode!=="password"&&<label className="block text-xs font-medium text-secondary">Correo<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
+    <p className="text-xs text-secondary">{mode==="login"?"Inicia sesión con tu correo.":mode==="signup"?"Crea tu cuenta nueva de KEIKEN.":mode==="recover"?"Te enviaremos un enlace para restablecer tu contraseña.":"Crea tu nueva contraseña."}</p>
+    {mode==="signup"&&<label className="block text-xs font-medium text-secondary">Nombre completo<input type="text" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}\n    {mode!=="password"&&<label className="block text-xs font-medium text-secondary">Correo<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
     {mode!=="recover"&&<label className="block text-xs font-medium text-secondary">{mode==="password"?"Nueva contraseña":"Contraseña"}<input type="password" required minLength={8} autoComplete={mode==="login"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
     {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}{message&&<p className="text-xs text-emerald-700">{message}</p>}
-    <button disabled={busy} className="w-full rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?"Procesando…":mode==="login"?"Iniciar sesión":mode==="recover"?"Enviar enlace":"Guardar contraseña"}</button>
-    {mode==="login"?<button type="button" onClick={()=>{setMode("recover");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Olvidé mi contraseña</button>:mode==="recover"?<button type="button" onClick={()=>setMode("login")} className="w-full text-xs text-secondary underline">Volver a iniciar sesión</button>:null}
+    <button disabled={busy} className="w-full rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?"Procesando…":mode==="login"?"Iniciar sesión":mode==="signup"?"Crear cuenta":mode==="recover"?"Enviar enlace":"Guardar contraseña"}</button>
+    {mode==="login"?<><button type="button" onClick={()=>{setMode("signup");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Crear una cuenta nueva</button><button type="button" onClick={()=>{setMode("recover");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Olvidé mi contraseña</button></>:mode==="signup"?<button type="button" onClick={()=>{setMode("login");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Ya tengo una cuenta</button>:mode==="recover"?<button type="button" onClick={()=>setMode("login")} className="w-full text-xs text-secondary underline">Volver a iniciar sesión</button>:null}
    </form>}
   </div>}
  </div>;
