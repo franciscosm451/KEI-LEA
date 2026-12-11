@@ -46,3 +46,17 @@ export function onAuthChange(callback: (event: AuthChangeEvent, session: Session
   const { data } = getSupabaseBrowserClient().auth.onAuthStateChange(callback);
   return () => data.subscription.unsubscribe();
 }
+
+/** Public customer registration; staff access still requires a staff_members row. */
+export async function signUpWithEmail(email: string, password: string, fullName: string) {
+  const { data, error } = await getSupabaseBrowserClient().auth.signUp({
+    email: email.trim().toLowerCase(),
+    password,
+    options: {
+      data: { full_name: fullName.trim() },
+      emailRedirectTo: window.location.origin,
+    },
+  });
+  if (error) throw error;
+  return data;
+}
