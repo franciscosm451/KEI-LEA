@@ -2,55 +2,47 @@
 
 ## Estado
 
-Esta rama prepara el esquema y el procedimiento. **No contiene datos de clientes, no se conecta a Neon y no ejecuta una migración.** El proyecto Supabase de staging todavía debe crearse y configurarse.
+El esquema inicial y la capa de endpoints Supabase están preparados en la rama `feature/supabase-migration`. El proyecto `Keiken Tarjeta` está activo y sus tablas de negocio estaban vacías al inspeccionarlo. No se han importado datos desde Neon.
 
-## Archivos
+## Componentes
 
-- `supabase/migrations/20261211000000_initial_schema.sql`: esquema de destino, RLS cerrado para acceso directo desde navegador y bucket privado de imágenes.
-- `esquema_tarjeta_lealtad.sql`: esquema histórico de Neon; no se reemplaza.
+- `supabase/migrations/20261211000000_initial_schema.sql`: esquema destino, RLS cerrado para acceso directo desde navegador y bucket privado.
+- `supabase/migrations/20261212000000_transactional_operations.sql`: funciones transaccionales de negocio.
+- `apps/tarjeta/server.ts` y `apps/caja/server.ts`: endpoints usando Supabase.
+- `apps/shared/supabase-server.ts`: cliente administrativo solo servidor y verificación de token.
+- `esquema_tarjeta_lealtad.sql`: esquema histórico de Neon; se conserva como referencia.
 
-## Reglas para preservar los datos
+## Reglas de preservación
 
 1. Hacer un respaldo completo de Neon y verificarlo antes de exportar.
-2. Importar a Supabase conservando los valores de `customers.id`, `stamp_events.id`, `rewards.id` y `files.id`.
-3. Mantener intactos códigos de cliente, movimientos, fechas, nombres históricos de premios y roles del personal.
-4. Recalibrar las secuencias `BIGSERIAL` después de importar.
-5. Comparar conteos por tabla, saldos por cliente y los últimos movimientos antes de aceptar el staging.
-6. Mantener Neon sin cambios y disponible para rollback hasta completar la validación.
+2. Importar conservando `customers.id`, `stamp_events.id`, `rewards.id` y `files.id`.
+3. Mantener códigos, movimientos, fechas, nombres históricos de premios y roles del personal.
+4. Recalibrar secuencias `BIGSERIAL` después de importar.
+5. Comparar conteos por tabla, saldos por cliente y últimos movimientos.
+6. Mantener Neon sin cambios y disponible para rollback hasta validar el staging.
 
-## Identidad y restablecimiento de contraseña
+## Identidad y contraseñas
 
-Las contraseñas actuales no se copian desde Glide. Los clientes establecerán una contraseña nueva mediante el flujo de recuperación de Supabase Auth.
+Las contraseñas actuales no se copian desde Glide. Los clientes deberán restablecerlas con Supabase Auth. Tras iniciar sesión, el backend exige correo confirmado y vincula la identidad Supabase al cliente histórico por correo normalizado mediante `account_links`. Si el correo aparece en más de una tarjeta, el proceso se detiene para revisión manual. Los IDs históricos de clientes no se reemplazan por UUIDs de Auth.
 
-- No crear una cuenta nueva de cliente basada únicamente en el correo escrito en un formulario.
-- Tras iniciar sesión, exigir correo confirmado y vincular la identidad Supabase al cliente histórico por correo normalizado, usando una operación de servidor.
-- Guardar la relación en `public.account_links`; no sustituir `customers.id` por el UUID de Supabase.
-- Si hay correos duplicados, vacíos o ambiguos, detener el vínculo y resolverlo manualmente con verificación de titularidad.
-- Para el personal, vincular `staff_members.supabase_user_id` únicamente después de verificar que el correo autenticado coincide con el correo autorizado de la fila.
-- Nunca enviar `SUPABASE_SERVICE_ROLE_KEY` al navegador.
+El personal se vincula por correo confirmado a `staff_members.supabase_user_id`. La autorización se basa en `staff_members.role`, nunca en `user_metadata`.
 
 ## Seguridad
 
-El SQL activa RLS y revoca acceso directo de `anon` y `authenticated`. La aplicación debe pasar por la API Hono, que verifica el JWT de Supabase en cada petición y comprueba el rol del personal en el servidor. El rol de administrador nunca debe depender de datos enviados por el cliente.
+RLS está activado y el acceso directo de `anon` y `authenticated` está revocado. Los endpoints Hono usan la clave privilegiada solo en servidor. Las funciones transaccionales revocan EXECUTE a `PUBLIC`, `anon` y `authenticated`, y solo conceden ejecución a `service_role`. El bucket `kei-lea-rewards` es privado.
 
-El bucket `kei-lea-rewards` es privado. La API de servidor debe autorizar la lectura/subida y generar URLs firmadas cuando corresponda.
+## Pruebas obligatorias antes del corte
 
-## Bloqueo actual antes de implementar la app
-
-El repositorio es un snapshot parcial: faltan los módulos de autenticación de Glide (`apps/*/auth.d.ts`, `client/auth.ts`) y varios componentes UI importados por las pantallas. Por eso todavía no es seguro reemplazar imports de autenticación ni afirmar que la aplicación puede compilarse/publicarse tal como está. Hace falta recuperar esos archivos desde el proyecto Glide o reconstruirlos antes de completar la integración.
-
-## Pruebas obligatorias en staging
-
-- Recuperación de contraseña y confirmación de correo.
-- Vinculación de cuenta sin duplicar cliente ni perder saldo.
-- Visita: QR de 3 minutos, un solo uso y límite de 20 horas por cliente.
+- Recuperación y cambio de contraseña.
+- Vinculación de cuenta sin duplicar clientes ni perder saldo.
+- QR: vencimiento a los 3 minutos, un solo uso y cooldown de 20 horas.
 - Sellos: máximo 10 por operación.
-- Canje: saldo suficiente y operación atómica para evitar doble canje concurrente.
-- Deshacer movimiento: solo dentro de 30 minutos.
-- Roles: personal no puede administrar premios, clientes ni equipo.
-- Archivos: tipo MIME permitido, máximo 5 MB, bucket privado.
-- Comparación de conteos, saldos e IDs contra el respaldo de Neon.
+- Canje: saldo suficiente y protección ante solicitudes concurrentes.
+- Deshacer: solo el último movimiento y dentro de 30 minutos.
+- Roles: personal no administrador sin acceso a gestión de premios/equipo.
+- Archivos: MIME permitido, máximo 5 MB y bucket privado.
+- Comparación de conteos, IDs, secuencias y saldos contra el respaldo de Neon.
 
-## Corte a producción
+## Corte y rollback
 
-No cambiar variables de producción ni desactivar Neon hasta que staging pase todas las pruebas, se haya realizado una exportación final consistente y exista un plan de reversión aprobado.
+No cambiar variables de producción ni desactivar Neon hasta que staging pase todas las pruebas, se realice una exportación final consistente y exista un plan de reversión aprobado. No hacer merge a `main` sin autorización expresa.
