@@ -26,11 +26,12 @@ export function auth(c: Context<any>) {
       let pending = requestUsers.get(c);
       if (!pending) {
         pending = (async () => {
+          const env = c.env ?? process.env;
           const verified = await verifySupabaseBearer(
             {
-              SUPABASE_URL: c.env.SUPABASE_URL ?? "",
-              SUPABASE_PUBLISHABLE_KEY: c.env.SUPABASE_PUBLISHABLE_KEY ?? "",
-            },
+              SUPABASE_URL: env.SUPABASE_URL ?? "",
+              SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY ?? "",
+            }
             c.req.header("Authorization"),
           );
           if (!verified) return null;
