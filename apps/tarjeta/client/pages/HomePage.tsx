@@ -199,7 +199,7 @@ export default function HomePage() {
 									const filled = n <= balance;
 									return (
 										<div key={n} className="relative">
-											<div className={`flex aspect-square items-center justify-center rounded-full border-2 font-serif ${filled ? "border-accent bg-accent text-accent-fg" : "border-dashed border-border-strong text-tertiary"}`}>
+											<div className={`keiken-stamp flex aspect-square items-center justify-center rounded-full border-2 font-serif ${filled ? "border-accent bg-accent text-accent-fg" : "border-dashed border-border-strong text-tertiary"}`}>
 												{filled ? <span className="text-lg" aria-label={`Sello ${n}`}>印</span> : <span className="text-xs tabular-nums">{n}</span>}
 											</div>
 											{milestones.has(n) && (
