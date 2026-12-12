@@ -26,12 +26,14 @@ export function auth(c: Context<any>) {
       let pending = requestUsers.get(c);
       if (!pending) {
         pending = (async () => {
-          const env = c.env ?? process.env;
+          // Vercel's Node runtime may provide an empty Hono c.env object.
+          // Fall back per variable to process.env so valid sessions are verified.
+          const env = {
+            SUPABASE_URL: c.env?.SUPABASE_URL || process.env.SUPABASE_URL || "",
+            SUPABASE_PUBLISHABLE_KEY: c.env?.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "",
+          };
           const verified = await verifySupabaseBearer(
-            {
-              SUPABASE_URL: env.SUPABASE_URL ?? "",
-              SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY ?? "",
-            },
+            env,
             c.req.header("Authorization"),
           );
           if (!verified) return null;
