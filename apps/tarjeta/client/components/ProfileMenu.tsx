@@ -15,7 +15,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
  const [password,setPassword]=useState("");
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
- const [error,setError]=useState("");
+ const [error,setError]=useState("");\n const [cropFile,setCropFile]=useState<File|null>(null);\n const [cropUrl,setCropUrl]=useState("");\n const [zoom,setZoom]=useState(1);\n const [offsetX,setOffsetX]=useState(0);\n const [offsetY,setOffsetY]=useState(0);
  const fileRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{
   let active=true;
@@ -59,13 +59,27 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
   if(!file)return;
   if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){setError("Usa una imagen JPG, PNG, WEBP o GIF.");return;}
   if(file.size>5*1024*1024){setError("La foto debe pesar menos de 5 MB.");return;}
+  if(cropUrl)URL.revokeObjectURL(cropUrl);
+  setCropFile(file);setCropUrl(URL.createObjectURL(file));setZoom(1);setOffsetX(0);setOffsetY(0);setError("");setMessage("");
+ }
+ async function saveCroppedAvatar(){
+  if(!cropFile)return;
   setBusy(true);setError("");setMessage("");
   try{
-   const response=await apiFetch("/app-api/profile/avatar",{method:"POST",headers:{"Content-Type":file.type,"X-File-Name":encodeURIComponent(file.name)},body:file});
+   const image=await createImageBitmap(cropFile);
+   const side=Math.min(image.width,image.height)/zoom;
+   const maxX=Math.max(0,(image.width-side)/2),maxY=Math.max(0,(image.height-side)/2);
+   const sx=Math.max(0,Math.min(image.width-side,(image.width-side)/2+offsetX*maxX));
+   const sy=Math.max(0,Math.min(image.height-side,(image.height-side)/2+offsetY*maxY));
+   const canvas=document.createElement("canvas");canvas.width=640;canvas.height=640;
+   const ctx=canvas.getContext("2d");if(!ctx)throw new Error("No se pudo preparar la imagen.");
+   ctx.drawImage(image,sx,sy,side,side,0,0,640,640);image.close();
+   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("No se pudo procesar la foto.")),"image/jpeg",.9));
+   const response=await apiFetch("/app-api/profile/avatar",{method:"POST",headers:{"Content-Type":"image/jpeg","X-File-Name":encodeURIComponent("foto-perfil.jpg")},body:blob});
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.error||"No se pudo subir la foto.");
    await qc.invalidateQueries({queryKey:["card"]});
-   setMessage("Tu foto de perfil se actualizó.");
+   setMessage("Tu foto de perfil se actualizó.");setCropFile(null);URL.revokeObjectURL(cropUrl);setCropUrl("");
   }catch(err){setError(err instanceof Error?err.message:"No se pudo subir la foto.");}
   finally{setBusy(false);}
  }
@@ -89,9 +103,19 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
    {user?<><p className="mb-3 break-all text-sm text-secondary">{user.email}</p>
     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={uploadAvatar}/>
     <div className="mb-3 flex gap-2">
-     <button type="button" onClick={()=>fileRef.current?.click()} disabled={busy} className="flex-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy?"Procesando…":avatarKey?"Cambiar foto":"Subir foto"}</button>
+     <button type="button" onClick={()=>fileRef.current?.click()} disabled={busy} className="flex-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{avatarKey?"Cambiar foto":"Subir foto"}</button>
      {avatarKey&&<button type="button" onClick={removeAvatar} disabled={busy} className="rounded-xl border border-border px-3 py-2 text-xs font-medium disabled:opacity-50">Quitar</button>}
     </div>
+    {cropFile&&<div className="mb-3 space-y-3 rounded-xl border border-border bg-inset p-3">
+     <p className="text-xs font-semibold">Ajusta tu foto</p>
+     <div className="mx-auto size-44 overflow-hidden rounded-full border-4 border-white bg-black shadow-md">
+      <img src={cropUrl} alt="Vista previa del recorte" className="size-full object-cover" style={{transform:`scale(${zoom}) translate(${offsetX*12}%, ${offsetY*12}%)`}}/>
+     </div>
+     <label className="block text-xs">Zoom <input aria-label="Zoom de foto" type="range" min="1" max="3" step=".05" value={zoom} onChange={e=>setZoom(Number(e.target.value))} className="mt-1 w-full"/></label>
+     <label className="block text-xs">Horizontal <input aria-label="Posición horizontal" type="range" min="-1" max="1" step=".05" value={offsetX} onChange={e=>setOffsetX(Number(e.target.value))} className="mt-1 w-full"/></label>
+     <label className="block text-xs">Vertical <input aria-label="Posición vertical" type="range" min="-1" max="1" step=".05" value={offsetY} onChange={e=>setOffsetY(Number(e.target.value))} className="mt-1 w-full"/></label>
+     <div className="flex gap-2"><button type="button" onClick={()=>{setCropFile(null);URL.revokeObjectURL(cropUrl);setCropUrl("")}} className="flex-1 rounded-lg border border-border px-2 py-2 text-xs">Cancelar</button><button type="button" disabled={busy} onClick={saveCroppedAvatar} className="flex-1 rounded-lg bg-primary px-2 py-2 text-xs font-semibold text-white">{busy?"Guardando…":"Guardar foto"}</button></div>
+    </div>}
     {error&&<p role="alert" className="mb-2 text-xs text-red-700">{error}</p>}{message&&<p className="mb-2 text-xs text-emerald-700">{message}</p>}
     <button type="button" onClick={logout} disabled={busy} className="w-full rounded-xl border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">{busy?"Cerrando…":"Cerrar sesión"}</button></>
    :<form onSubmit={submit} className="space-y-3">
