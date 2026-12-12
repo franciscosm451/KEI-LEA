@@ -25,6 +25,11 @@ async function api(path: string, method: string, body?: unknown) {
 const sellos = (n: number) => `${n} ${Math.abs(n) === 1 ? "sello" : "sellos"}`;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
 const eventLabel = (e: EventRow) => (e.kind === "stamp" ? "Sello" : e.kind === "visit" ? "Visita por QR" : `Canje: ${e.reward_name ?? "premio"}`);
+const mascotForStamp = (id: string, index: number) => {
+  let hash = 2166136261;
+  for (const char of `${id}:${index}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return (hash >>> 0) % 2 === 0 ? "🐱" : "🐶";
+};
 
 // Lee el QR con la cámara del teléfono (funciona en iPhone y Android, sin depender del navegador)
 function ScanPanel({ onClose }: { onClose: () => void }) {
@@ -145,6 +150,11 @@ export default function HomePage() {
 	const next = rewards.find((r) => r.stamps_cost > balance);
 	const ready = rewards.filter((r) => r.stamps_cost <= balance);
 	const firstName = card?.customer?.name.split(" ")[0];
+  const earnedMarks = [...(card?.events ?? [])]
+    .filter((event) => (event.kind === "stamp" || event.kind === "visit") && event.amount > 0)
+    .reverse()
+    .flatMap((event) => Array.from({ length: event.amount }, (_, index) => mascotForStamp(event.id, index)))
+    .slice(-slots);
 
 	return (
 		<div className="keiken-page mx-auto w-full max-w-md pb-16">
@@ -152,7 +162,8 @@ export default function HomePage() {
 				<div className="flex items-start justify-between gap-3">
 					<div>
 						<p className="font-serif text-[11px] tracking-[0.35em] opacity-80">マンガカフェ · ラーメン</p>
-						<h1 className="mt-1 font-serif text-2xl tracking-tight">Manga Café & Ramen</h1>
+						<h1 className="mt-1 font-serif text-3xl tracking-tight">KEIKEN</h1>
+						<p className="mt-1 text-[10px] font-semibold tracking-[0.22em] text-white/75">MANGA CAFÉ & RAMEN</p>
 					</div>
 					{/* La foto de perfil se administra desde el menú de cuenta. */}
 					<ProfileMenu variant="avatar" avatarKey={card?.customer?.avatar_key ?? null} />
@@ -176,8 +187,8 @@ export default function HomePage() {
 					</section>
 				) : (
 					<>
-						<section className="rounded-2xl border border-border bg-surface p-5">
-							<div className="flex items-end justify-between">
+						<section className="keiken-stamp-card rounded-2xl p-5">
+							<div className="keiken-stamp-summary flex items-end justify-between">
 								<div>
 									<p className="text-xs tracking-widest text-secondary">TIENES:</p>
 									<p className="font-serif text-4xl tracking-tight">{balance} <span className="text-base">SELLO{balance===1?"":"S"}</span></p>
@@ -200,7 +211,7 @@ export default function HomePage() {
 									return (
 										<div key={n} className="relative">
 											<div className={`keiken-stamp flex aspect-square items-center justify-center rounded-full border-2 font-serif ${filled ? "border-accent bg-accent text-accent-fg" : "border-dashed border-border-strong text-tertiary"}`}>
-												{filled ? <span className="text-lg" aria-label={`Sello ${n}`}>印</span> : <span className="text-xs tabular-nums">{n}</span>}
+												{filled ? <span className="text-2xl leading-none" aria-label={`Sello ${n}`}>{earnedMarks[n - 1] ?? "印"}</span> : <span className="text-xs tabular-nums">{n}</span>}
 											</div>
 											{milestones.has(n) && (
 												<span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full border border-border bg-raised text-accent-ink shadow-sm">
@@ -228,7 +239,7 @@ export default function HomePage() {
 							<p className="mt-2 text-sm text-secondary">Díctalo en caja si no puedes escanear el QR.</p>
 						</section>
 
-						<section>
+						<section className="keiken-section">
 							<h2 className="font-serif text-lg">Premios</h2>
 							{rewards.length === 0 ? (
 								<p className="mt-2 rounded-2xl border border-dashed border-border-strong p-6 text-center text-sm text-secondary">Pronto habrá premios aquí.</p>
@@ -263,7 +274,7 @@ export default function HomePage() {
 							)}
 						</section>
 
-						<section>
+						<section className="keiken-section">
 							<h2 className="font-serif text-lg">Movimientos</h2>
 							{card.events.length === 0 ? (
 								<p className="mt-2 rounded-2xl border border-dashed border-border-strong p-6 text-center text-sm text-secondary">Aún no tienes sellos. ¡Escanea el QR en tu próxima visita!</p>
