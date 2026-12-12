@@ -60,7 +60,7 @@ app.get("/app-api/card", async (c) => {
 
 app.post("/app-api/join", async (c) => {
   const u = await auth(c).user();
-  if (!u) return c.json({ ok: true });
+  if (!u) return c.json({ error: "No pudimos validar tu sesión. Cierra sesión y vuelve a entrar." }, 401);
   const db = admin(c);
   const { error } = await db.rpc("kei_resolve_customer", {
     p_user_id: u.id,
