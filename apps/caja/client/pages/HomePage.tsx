@@ -80,9 +80,10 @@ function VisitQR() {
 	);
 }
 
-function CustomerPanel({ id, onBack }: { id: string; onBack: () => void }) {
+function CustomerPanel({ id, onBack, adminMode = false }: { id: string; onBack: () => void; adminMode?: boolean }) {
 	const qc = useQueryClient();
 	const [busy, setBusy] = useState(false);
+	const [editing, setEditing] = useState(false);
 	const { data, isLoading } = useQuery<Detail>({ queryKey: ["customer", id], queryFn: () => apiFetch(`/app-api/customers/${id}`).then((r) => r.json()) });
 
 	async function run(fn: () => Promise<unknown>, ok: string) {
@@ -107,7 +108,22 @@ function CustomerPanel({ id, onBack }: { id: string; onBack: () => void }) {
 				<div className="mt-4 h-64 animate-pulse rounded-2xl bg-inset" />
 			) : (
 				<>
+
 					<section className="mt-3 rounded-2xl border border-border bg-surface p-5">
+						{adminMode && <div className="mb-4 flex justify-end"><Button variant="tertiary" disabled={busy} onClick={() => setEditing((v) => !v)}><Pencil className="size-4" /> {editing ? "Cancelar edición" : "Editar ficha"}</Button></div>}
+						{editing && adminMode && (
+							<form className="mb-5 space-y-3" onSubmit={async (e) => {
+								e.preventDefault();
+								const values = new FormData(e.currentTarget);
+								await run(() => api("/app-api/customers/" + id, "PUT", { name: String(values.get("name") ?? ""), email: String(values.get("email") ?? "") }), "Ficha actualizada");
+								setEditing(false);
+							}}>
+								<div><Label htmlFor="customer-name">Nombre</Label><Input id="customer-name" name="name" className="mt-1" defaultValue={data.customer.name} required maxLength={120} /></div>
+								<div><Label htmlFor="customer-email">Correo electrónico</Label><Input id="customer-email" name="email" type="email" className="mt-1" defaultValue={data.customer.email ?? ""} maxLength={254} /></div>
+								<Button type="submit" isLoading={busy}>Guardar cambios</Button>
+							</form>
+						)}
+
 						<div className="flex items-start justify-between gap-3">
 							<div className="min-w-0">
 								<h2 className="truncate font-serif text-xl">{data.customer.name}</h2>
@@ -232,8 +248,10 @@ function Find() {
 type Recent = { id: string; name: string; email: string | null; code: string; created_at: string; balance: number; last_visit: string | null };
 
 function CustomersAdmin() {
+	const [picked, setPicked] = useState<string | null>(null);
 	const { data, isLoading } = useQuery<Recent[]>({ queryKey: ["recent-customers"], queryFn: () => apiFetch("/app-api/customers/recent").then((r) => r.json()) });
 	const list = data ?? [];
+	if (picked) return <CustomerPanel id={picked} adminMode onBack={() => setPicked(null)} />;
 	return (
 		<div className="space-y-4">
 			<div className="flex items-baseline justify-between">
@@ -248,17 +266,13 @@ function CustomersAdmin() {
 				<ul className="divide-y divide-border-weak overflow-hidden rounded-2xl border border-border bg-surface">
 					{list.map((c) => (
 						<li key={c.id} className="flex items-center gap-3 px-4 py-3">
-							<div className="min-w-0 flex-1">
+							<button type="button" onClick={() => setPicked(c.id)} className="min-w-0 flex-1 text-left hover:opacity-75">
 								<p className="truncate text-sm font-medium">{c.name}</p>
-								<p className="truncate text-xs text-secondary">
-									{c.email ?? "sin correo"} · <span className="font-mono tracking-widest">{c.code}</span>
-								</p>
-								<p className="text-xs text-tertiary">
-									Registrado {new Date(c.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
-									{c.last_visit ? ` · última visita ${hora(c.last_visit)}` : " · sin visitas"}
-								</p>
-							</div>
+								<p className="truncate text-xs text-secondary">{c.email ?? "sin correo"} · <span className="font-mono tracking-widest">{c.code}</span></p>
+								<p className="text-xs text-tertiary">Registrado {new Date(c.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}{c.last_visit ? ` · última visita ${hora(c.last_visit)}` : " · sin visitas"}</p>
+							</button>
 							<span className="text-sm tabular-nums text-secondary">{sellos(c.balance)}</span>
+							<button type="button" aria-label={`Abrir ficha de ${c.name}`} onClick={() => setPicked(c.id)} className="rounded-lg p-2 text-secondary hover:bg-inset"><Pencil className="size-4" /></button>
 						</li>
 					))}
 				</ul>
