@@ -147,8 +147,8 @@ export default function HomePage() {
 	const firstName = card?.customer?.name.split(" ")[0];
 
 	return (
-		<div className="mx-auto w-full max-w-md pb-16">
-			<header className="rounded-b-[2rem] bg-accent px-5 pb-8 pt-6 text-accent-fg">
+		<div className="keiken-page mx-auto w-full max-w-md pb-16">
+			<header className="keiken-header rounded-b-[2rem] px-5 pb-7 pt-6 text-white">
 				<div className="flex items-start justify-between gap-3">
 					<div>
 						<p className="font-serif text-[11px] tracking-[0.35em] opacity-80">マンガカフェ · ラーメン</p>
@@ -157,7 +157,7 @@ export default function HomePage() {
 					{/* La foto de perfil se administra desde el menú de cuenta. */}
 					<ProfileMenu variant="avatar" avatarKey={card?.customer?.avatar_key ?? null} />
 				</div>
-				{firstName && <p className="mt-4 font-serif text-sm opacity-90">ようこそ、{firstName}さん</p>}
+				{firstName && <p className="mt-4 text-sm text-white">Hola, {card?.customer?.name}. ¡Bienvenido de vuelta!</p>}
 			</header>
 
 			<div className="space-y-4 px-4 pt-5">
@@ -179,8 +179,8 @@ export default function HomePage() {
 						<section className="rounded-2xl border border-border bg-surface p-5">
 							<div className="flex items-end justify-between">
 								<div>
-									<p className="text-xs tracking-widest text-tertiary">SELLOS</p>
-									<p className="font-serif text-4xl tracking-tight">{sellos(balance)}</p>
+									<p className="text-xs tracking-widest text-secondary">TIENES:</p>
+									<p className="font-serif text-4xl tracking-tight">{balance} <span className="text-base">SELLO{balance===1?"":"S"}</span></p>
 								</div>
 								<p className="max-w-[55%] text-right text-sm text-secondary">
 									{ready.length > 0 && next
@@ -193,7 +193,7 @@ export default function HomePage() {
 								</p>
 							</div>
 
-							<div className="mt-5 grid grid-cols-5 gap-2.5">
+							<div className="keiken-stamp-grid mt-4 grid grid-cols-5 gap-2.5">
 								{Array.from({ length: slots }, (_, i) => {
 									const n = i + 1;
 									const filled = n <= balance;
@@ -217,7 +217,7 @@ export default function HomePage() {
 						{scanning ? (
 							<ScanPanel onClose={() => setScanning(false)} />
 						) : (
-							<button type="button" onClick={() => setScanning(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-4 font-medium text-accent-fg hover:opacity-95">
+							<button type="button" onClick={() => setScanning(true)} className="keiken-scan-button flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-4 font-medium text-white hover:opacity-95">
 								<QrCode className="size-5" /> Escanear QR de visita
 							</button>
 						)}
