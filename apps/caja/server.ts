@@ -113,6 +113,27 @@ app.get("/app-api/customers/:id", async (c) => {
   return c.json({ customer, balance: balance ?? 0, events: events ?? [], rewards: rewards ?? [] });
 });
 
+app.put("/app-api/customers/:id", async (c) => {
+  const s = await getStaff(c);
+  if (s?.role !== "admin") return NO(c);
+  const body = await c.req.json().catch(() => ({}));
+  const name = String(body.name ?? "").trim();
+  const email = String(body.email ?? "").trim().toLowerCase() || null;
+  if (!name || name.length > 120) return c.json({ error: "El nombre es obligatorio y debe tener máximo 120 caracteres" }, 400);
+  if (email && (email.length > 254 || !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email))) {
+    return c.json({ error: "Escribe un correo válido" }, 400);
+  }
+  const db = admin(c);
+  const { data, error } = await db.from("customers").update({ name, email })
+    .eq("id", c.req.param("id")).select("id").maybeSingle();
+  if (error) {
+    if (error.code === "23505") return c.json({ error: "Ese correo ya está registrado en otro cliente" }, 409);
+    throw error;
+  }
+  if (!data) return c.json({ error: "No se encontró al cliente" }, 404);
+  return c.json({ ok: true });
+});
+
 app.post("/app-api/stamp", async (c) => {
   const s = await getStaff(c);
   if (!s) return NO(c);
