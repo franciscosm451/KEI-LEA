@@ -1,0 +1,2 @@
+[functions.kei-api]
+verify_jwt = false
