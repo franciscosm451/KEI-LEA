@@ -13,8 +13,10 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
   const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   const requestUrl = new URL(raw, window.location.origin);
   if (requestUrl.pathname === "/app-api" || requestUrl.pathname.startsWith("/app-api/")) {
-    const env = (import.meta as ImportMeta & { env?: { VITE_SUPABASE_URL?: string } }).env ?? {};
+    const env = (import.meta as ImportMeta & { env?: { VITE_SUPABASE_URL?: string; VITE_SUPABASE_PUBLISHABLE_KEY?: string } }).env ?? {};
     const base = env.VITE_SUPABASE_URL;
+    if (!env.VITE_SUPABASE_PUBLISHABLE_KEY) throw new Error("Falta configurar VITE_SUPABASE_PUBLISHABLE_KEY.");
+    headers.set("apikey", env.VITE_SUPABASE_PUBLISHABLE_KEY);
     if (!base) throw new Error("Falta configurar VITE_SUPABASE_URL.");
     requestUrl.pathname = "/functions/v1/kei-api" + requestUrl.pathname;
     requestUrl.host = new URL(base).host;
