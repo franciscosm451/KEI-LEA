@@ -1,9 +1,11 @@
-import React,{useEffect,useState} from "react";
+import React,{useEffect,useRef,useState} from "react";
+import { apiFetch } from "../../../shared/api";
+import { PrivateImage } from "../../../shared/PrivateImage";
 import { useQueryClient } from "@tanstack/react-query";
 import { getCurrentUser,onAuthChange,sendPasswordRecovery,setNewPassword,signInWithEmail,signOut,signUpWithEmail } from "../../../shared/auth-client";
 import type { User } from "@supabase/supabase-js";
 
-export function ProfileMenu({variant="avatar"}:{variant?:"avatar"}){
+export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar";avatarKey?:string|null}){
  const qc=useQueryClient();
  const [user,setUser]=useState<User|null>(null);
  const [open,setOpen]=useState(false);
@@ -14,6 +16,7 @@ export function ProfileMenu({variant="avatar"}:{variant?:"avatar"}){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const [error,setError]=useState("");
+ const fileRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{
   let active=true;
   getCurrentUser().then(u=>{if(active)setUser(u)}).catch(()=>{});
@@ -50,12 +53,47 @@ export function ProfileMenu({variant="avatar"}:{variant?:"avatar"}){
   finally{setBusy(false)}
  }
  async function logout(){setBusy(true);try{await signOut();setUser(null);await qc.invalidateQueries();setOpen(false)}catch(err){setError(err instanceof Error?err.message:"No se pudo cerrar sesión")}finally{setBusy(false)}}
+
+ async function uploadAvatar(event:React.ChangeEvent<HTMLInputElement>){
+  const file=event.target.files?.[0];event.target.value="";
+  if(!file)return;
+  if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){setError("Usa una imagen JPG, PNG, WEBP o GIF.");return;}
+  if(file.size>5*1024*1024){setError("La foto debe pesar menos de 5 MB.");return;}
+  setBusy(true);setError("");setMessage("");
+  try{
+   const response=await apiFetch("/app-api/profile/avatar",{method:"POST",headers:{"Content-Type":file.type,"X-File-Name":encodeURIComponent(file.name)},body:file});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error||"No se pudo subir la foto.");
+   await qc.invalidateQueries({queryKey:["card"]});
+   setMessage("Tu foto de perfil se actualizó.");
+  }catch(err){setError(err instanceof Error?err.message:"No se pudo subir la foto.");}
+  finally{setBusy(false);}
+ }
+ async function removeAvatar(){
+  setBusy(true);setError("");setMessage("");
+  try{
+   const response=await apiFetch("/app-api/profile/avatar",{method:"DELETE"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error||"No se pudo quitar la foto.");
+   await qc.invalidateQueries({queryKey:["card"]});
+   setMessage("Foto de perfil eliminada.");
+  }catch(err){setError(err instanceof Error?err.message:"No se pudo quitar la foto.");}
+  finally{setBusy(false);}
+ }
+
  const label=user?.email?.[0]?.toUpperCase()??"↗";
  return <div className="relative">
-  <button type="button" aria-label={user?.email??"Iniciar sesión"} onClick={()=>{setError("");setMessage("");setOpen(v=>!v)}} className="flex size-10 items-center justify-center rounded-full border border-border bg-surface text-sm font-semibold text-primary shadow-sm">{label}</button>
+  <button type="button" aria-label={user?.email??"Iniciar sesión"} onClick={()=>{setError("");setMessage("");setOpen(v=>!v)}} className="flex size-10 items-center justify-center overflow-hidden rounded-full border border-border bg-surface text-sm font-semibold text-primary shadow-sm">{user&&avatarKey?<PrivateImage imageKey={avatarKey} alt="Foto de perfil" className="size-full object-cover"/>:label}</button>
   {open&&<div className="absolute right-0 z-50 mt-2 w-[min(88vw,20rem)] rounded-2xl border border-border bg-surface p-4 text-left text-primary shadow-xl">
    <div className="mb-3 flex items-center justify-between"><strong className="text-sm">{user?"Tu cuenta":"Mi cuenta"}</strong><button type="button" onClick={()=>setOpen(false)} className="text-secondary">✕</button></div>
-   {user?<><p className="mb-3 break-all text-sm text-secondary">{user.email}</p><button type="button" onClick={logout} disabled={busy} className="w-full rounded-xl border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">{busy?"Cerrando…":"Cerrar sesión"}</button></>
+   {user?<><p className="mb-3 break-all text-sm text-secondary">{user.email}</p>
+    <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={uploadAvatar}/>
+    <div className="mb-3 flex gap-2">
+     <button type="button" onClick={()=>fileRef.current?.click()} disabled={busy} className="flex-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy?"Procesando…":avatarKey?"Cambiar foto":"Subir foto"}</button>
+     {avatarKey&&<button type="button" onClick={removeAvatar} disabled={busy} className="rounded-xl border border-border px-3 py-2 text-xs font-medium disabled:opacity-50">Quitar</button>}
+    </div>
+    {error&&<p role="alert" className="mb-2 text-xs text-red-700">{error}</p>}{message&&<p className="mb-2 text-xs text-emerald-700">{message}</p>}
+    <button type="button" onClick={logout} disabled={busy} className="w-full rounded-xl border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">{busy?"Cerrando…":"Cerrar sesión"}</button></>
    :<form onSubmit={submit} className="space-y-3">
     <p className="text-xs text-secondary">{mode==="login"?"Inicia sesión con tu correo.":mode==="signup"?"Crea tu cuenta nueva de KEIKEN.":mode==="recover"?"Te enviaremos un enlace para restablecer tu contraseña.":"Crea tu nueva contraseña."}</p>
     {mode==="signup"&&<label className="block text-xs font-medium text-secondary">Nombre completo<input type="text" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
