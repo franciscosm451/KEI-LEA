@@ -151,13 +151,18 @@ export default function HomePage() {
 			</header>
 
 			<div className="space-y-4 px-4 pt-5">
-				{isLoading || (card && !card.customer && !isError) ? (
+				{isLoading ? (
 					<div className="space-y-4">
 						<div className="h-72 animate-pulse rounded-2xl bg-inset" />
 						<div className="h-24 animate-pulse rounded-2xl bg-inset" />
 					</div>
-				) : isError || !card?.customer ? (
+				) : isError ? (
 					<p className="mt-10 text-center text-sm text-secondary">No pudimos cargar tu tarjeta. Intenta de nuevo en un momento.</p>
+				) : !card?.customer ? (
+					<section className="mt-5 rounded-2xl border border-border bg-surface p-6 text-center">
+						<p className="font-serif text-lg">Tu tarjeta KEIKEN te espera</p>
+						<p className="mt-2 text-sm text-secondary">Inicia sesión o crea tu cuenta desde el icono de perfil en la esquina superior para consultar tus sellos y premios.</p>
+					</section>
 				) : (
 					<>
 						<section className="rounded-2xl border border-border bg-surface p-5">
