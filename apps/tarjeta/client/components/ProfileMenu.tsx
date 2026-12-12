@@ -21,6 +21,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
  const [zoom,setZoom]=useState(1);
  const [offsetX,setOffsetX]=useState(0);
  const [offsetY,setOffsetY]=useState(0);
+ const [cropDimensions,setCropDimensions]=useState({width:0,height:0});
  const fileRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{
   let active=true;
@@ -65,20 +66,20 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
   if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){setError("Usa una imagen JPG, PNG, WEBP o GIF.");return;}
   if(file.size>5*1024*1024){setError("La foto debe pesar menos de 5 MB.");return;}
   if(cropUrl)URL.revokeObjectURL(cropUrl);
-  setCropFile(file);setCropUrl(URL.createObjectURL(file));setZoom(1);setOffsetX(0);setOffsetY(0);setError("");setMessage("");
+  setCropFile(file);setCropUrl(URL.createObjectURL(file));setZoom(1);setOffsetX(0);setOffsetY(0);setCropDimensions({width:0,height:0});setError("");setMessage("");
  }
  async function saveCroppedAvatar(){
   if(!cropFile)return;
   setBusy(true);setError("");setMessage("");
   try{
    const image=await createImageBitmap(cropFile);
-   const side=Math.min(image.width,image.height)/zoom;
-   const maxX=Math.max(0,(image.width-side)/2),maxY=Math.max(0,(image.height-side)/2);
-   const sx=Math.max(0,Math.min(image.width-side,(image.width-side)/2+offsetX*maxX));
-   const sy=Math.max(0,Math.min(image.height-side,(image.height-side)/2+offsetY*maxY));
+   const scale=Math.max(640/image.width,640/image.height)*zoom;
+   const drawWidth=image.width*scale,drawHeight=image.height*scale;
+   const maxX=Math.max(0,(drawWidth-640)/2),maxY=Math.max(0,(drawHeight-640)/2);
+   const dx=(640-drawWidth)/2-offsetX*maxX,dy=(640-drawHeight)/2-offsetY*maxY;
    const canvas=document.createElement("canvas");canvas.width=640;canvas.height=640;
    const ctx=canvas.getContext("2d");if(!ctx)throw new Error("No se pudo preparar la imagen.");
-   ctx.drawImage(image,sx,sy,side,side,0,0,640,640);image.close();
+   ctx.drawImage(image,dx,dy,drawWidth,drawHeight);image.close();
    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("No se pudo procesar la foto.")),"image/jpeg",.9));
    const response=await apiFetch("/app-api/profile/avatar",{method:"POST",headers:{"Content-Type":"image/jpeg","X-File-Name":encodeURIComponent("foto-perfil.jpg")},body:blob});
    const data=await response.json().catch(()=>({}));
@@ -113,8 +114,8 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
     </div>
     {cropFile&&<div className="mb-3 space-y-3 rounded-xl border border-border bg-inset p-3">
      <p className="text-xs font-semibold">Ajusta tu foto</p>
-     <div className="mx-auto size-44 overflow-hidden rounded-full border-4 border-white bg-black shadow-md">
-      <img src={cropUrl} alt="Vista previa del recorte" className="size-full object-cover" style={{transform:`scale(${zoom}) translate(${offsetX*12}%, ${offsetY*12}%)`}}/>
+     <div className="relative mx-auto size-44 overflow-hidden rounded-full border-4 border-white bg-black shadow-md" aria-label="Área de recorte de foto">
+      {cropDimensions.width>0&&(()=>{const scale=Math.max(176/cropDimensions.width,176/cropDimensions.height)*zoom;const w=cropDimensions.width*scale,h=cropDimensions.height*scale;return <img src={cropUrl} alt="Vista previa del recorte" onLoad={e=>{const el=e.currentTarget;if(!cropDimensions.width)setCropDimensions({width:el.naturalWidth,height:el.naturalHeight})}} draggable={false} className="absolute max-w-none select-none" style={{width:w,height:h,left:`calc(50% - ${w/2}px - ${offsetX*Math.max(0,(w-176)/2)}px)`,top:`calc(50% - ${h/2}px - ${offsetY*Math.max(0,(h-176)/2)}px)`}}/>})()}
      </div>
      <label className="block text-xs">Zoom <input aria-label="Zoom de foto" type="range" min="1" max="3" step=".05" value={zoom} onChange={e=>setZoom(Number(e.target.value))} className="mt-1 w-full"/></label>
      <label className="block text-xs">Horizontal <input aria-label="Posición horizontal" type="range" min="-1" max="1" step=".05" value={offsetX} onChange={e=>setOffsetX(Number(e.target.value))} className="mt-1 w-full"/></label>
@@ -125,7 +126,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
     <button type="button" onClick={logout} disabled={busy} className="w-full rounded-xl border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">{busy?"Cerrando…":"Cerrar sesión"}</button></>
    :<form onSubmit={submit} className="space-y-3">
     <p className="text-xs text-secondary">{mode==="login"?"Inicia sesión con tu correo.":mode==="signup"?"Crea tu cuenta nueva de KEIKEN.":mode==="recover"?"Te enviaremos un enlace para restablecer tu contraseña.":"Crea tu nueva contraseña."}</p>
-    {mode==="signup"&&<label className="block text-xs font-medium text-secondary">Nombre completo<input type="text" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
+    {mode==="signup"&&<label className="block text-xs font-medium text-secondary">Nombre completo<input type="text" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-[#242424] px-3 py-2.5 text-sm text-white caret-white placeholder:text-white/50 focus:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/20"/></label>}
     {mode!=="password"&&<label className="block text-xs font-medium text-secondary">Correo<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
     {mode!=="recover"&&<label className="block text-xs font-medium text-secondary">{mode==="password"?"Nueva contraseña":"Contraseña"}<input type="password" required minLength={8} autoComplete={mode==="login"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
     {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}{message&&<p className="text-xs text-emerald-700">{message}</p>}
