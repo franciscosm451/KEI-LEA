@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
   try {
     const user = await currentUser(req);
     const staff = await getStaff(user);
-    const isCustomerRoute = path === "/app-api/join" || path === "/app-api/visit" || path.startsWith("/app-api/files/");
+    const isCustomerRoute = path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
     if (isCustomerRoute && !user) return fail("Inicia sesión para continuar.", 401);
 
     if (path === "/app-api/access" && method === "GET") {
@@ -100,7 +100,7 @@ Deno.serve(async (req: Request) => {
       if (rewardsError) throw rewardsError;
       if (!customerId) return json({ customer: null, balance: 0, rewards: rewards ?? [], events: [] });
       const [{ data: customer, error: customerError }, { data: events, error: eventsError }, { data: balance, error: balanceError }] = await Promise.all([
-        admin.from("customers").select("id,name,code").eq("id", customerId).maybeSingle(),
+        admin.from("customers").select("id,name,code,avatar_key").eq("id", customerId).maybeSingle(),
         admin.from("stamp_events").select("id,kind,amount,reward_name,created_at").eq("customer_id", customerId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(15),
         admin.rpc("kei_customer_balance", { p_customer_id: customerId }),
       ]);
@@ -108,6 +108,52 @@ Deno.serve(async (req: Request) => {
       if (eventsError) throw eventsError;
       if (balanceError) throw balanceError;
       return json({ customer, balance: balance ?? 0, rewards: rewards ?? [], events: events ?? [] });
+    }
+
+    if (path === "/app-api/profile/avatar" && (method === "POST" || method === "DELETE")) {
+      if (!user) return fail("Inicia sesión para continuar.", 401);
+      const customerId = await customerIdForUser(user.id);
+      if (!customerId) return fail("Primero abre tu tarjeta para crearla.", 404);
+      const { data: current, error: currentError } = await admin.from("customers")
+        .select("avatar_key").eq("id", customerId).maybeSingle();
+      if (currentError) throw currentError;
+      if (!current) return fail("No se encontró tu tarjeta.", 404);
+
+      if (method === "DELETE") {
+        const { error } = await admin.from("customers").update({ avatar_key: null }).eq("id", customerId);
+        if (error) throw error;
+        if (current.avatar_key) {
+          await admin.from("files").delete().eq("key", current.avatar_key).eq("owner_id", user.id);
+          await admin.storage.from(BUCKET).remove([current.avatar_key]);
+        }
+        return json({ ok: true, avatar_key: null });
+      }
+
+      const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+      if (!IMAGE_TYPES.has(type)) return fail("Solo se aceptan imágenes JPG, PNG, WEBP o GIF.", 415);
+      const bytes = await req.arrayBuffer();
+      if (!bytes.byteLength || bytes.byteLength > IMAGE_MAX) return fail("La foto debe pesar menos de 5 MB.", 413);
+      let name = "foto-de-perfil";
+      try { name = decodeURIComponent(req.headers.get("X-File-Name") ?? name).slice(0, 200); } catch {}
+      const key = crypto.randomUUID();
+      const { error: uploadError } = await admin.storage.from(BUCKET).upload(key, bytes, { contentType: type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { error: insertError } = await admin.from("files").insert({ key, owner_id: user.id, name, content_type: type, byte_size: bytes.byteLength });
+      if (insertError) {
+        await admin.storage.from(BUCKET).remove([key]);
+        throw insertError;
+      }
+      const { error: updateError } = await admin.from("customers").update({ avatar_key: key }).eq("id", customerId);
+      if (updateError) {
+        await admin.from("files").delete().eq("key", key);
+        await admin.storage.from(BUCKET).remove([key]);
+        throw updateError;
+      }
+      if (current.avatar_key) {
+        await admin.from("files").delete().eq("key", current.avatar_key).eq("owner_id", user.id);
+        await admin.storage.from(BUCKET).remove([current.avatar_key]);
+      }
+      return json({ ok: true, avatar_key: key });
     }
 
     if (path === "/app-api/join" && method === "POST") {
