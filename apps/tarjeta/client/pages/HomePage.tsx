@@ -109,25 +109,33 @@ function ScanPanel({ onClose }: { onClose: () => void }) {
 export default function HomePage() {
 	const qc = useQueryClient();
 	const [scanning, setScanning] = useState(false);
+	const [joinAttempt, setJoinAttempt] = useState(0);
+	const [joinError, setJoinError] = useState<string | null>(null);
 	const joining = useRef(false);
 	const { data: card, isLoading, isError } = useQuery<Card>({ queryKey: ["card"], queryFn: loadCard });
 
 	// Primera vez que entra: se crea su tarjeta con el correo con el que inició sesión
 	useEffect(() => {
-		if (card && !card.customer && !joining.current) {
-			joining.current = true;
-			apiFetch("/app-api/join", { method: "POST" })
-				.then(async (response) => {
-					if (!response.ok) {
-						const result = await response.json().catch(() => ({}));
-						toast.error(result.error || "No se pudo vincular tu tarjeta.");
-						return;
-					}
-					await qc.invalidateQueries({ queryKey: ["card"] });
-				})
-				.catch(() => toast.error("No se pudo conectar con tu tarjeta. Inténtalo de nuevo."));
-		}
-	}, [card, qc]);
+		if (!card || card.customer || joining.current) return;
+		joining.current = true;
+		setJoinError(null);
+		(async () => {
+			try {
+				const response = await apiFetch("/app-api/join", { method: "POST" });
+				const result = await response.json().catch(() => ({}));
+				if (!response.ok) throw new Error(result.error || "No se pudo vincular tu tarjeta.");
+				await qc.invalidateQueries({ queryKey: ["card"] });
+				const refreshed = await qc.fetchQuery({ queryKey: ["card"], queryFn: loadCard });
+				if (!refreshed.customer) throw new Error("La cuenta se validó, pero no encontramos una tarjeta vinculada. Intenta de nuevo o contacta al personal.");
+			} catch (error) {
+				const message = error instanceof Error ? error.message : "No se pudo conectar con tu tarjeta.";
+				setJoinError(message);
+				toast.error(message);
+			} finally {
+				joining.current = false;
+			}
+		})();
+	}, [card, qc, joinAttempt]);
 
 	const rewards = card?.rewards ?? [];
 	const balance = card?.balance ?? 0;
@@ -160,8 +168,9 @@ export default function HomePage() {
 					<p className="mt-10 text-center text-sm text-secondary">No pudimos cargar tu tarjeta. Intenta de nuevo en un momento.</p>
 				) : !card?.customer ? (
 					<section className="mt-5 rounded-2xl border border-border bg-surface p-6 text-center">
-						<p className="font-serif text-lg">Tu tarjeta KEIKEN te espera</p>
-						<p className="mt-2 text-sm text-secondary">Inicia sesión o crea tu cuenta desde el icono de perfil en la esquina superior para consultar tus sellos y premios.</p>
+						<p className="font-serif text-lg">No encontramos tu tarjeta</p>
+						<p className="mt-2 text-sm text-secondary">{joinError ?? "Estamos verificando tu cuenta y buscando una tarjeta asociada."}</p>
+						<button type="button" onClick={() => setJoinAttempt((value) => value + 1)} disabled={joining.current} className="mt-4 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg disabled:opacity-50">Volver a intentar</button>
 					</section>
 				) : (
 					<>
