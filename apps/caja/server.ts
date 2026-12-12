@@ -329,16 +329,20 @@ const WEB_MIME: Record<string, string> = {
 app.get("*", async (c) => {
   const pathname = new URL(c.req.url).pathname;
   if (pathname === "/app-api" || pathname.startsWith("/app-api/")) return c.notFound();
-  let requested: string;
-  try { requested = resolve(WEB_ROOT, "." + decodeURIComponent(pathname)); }
+  let decoded: string;
+  try { decoded = decodeURIComponent(pathname); }
   catch { return c.text("Bad request", 400); }
-  if (requested !== WEB_ROOT && !requested.startsWith(WEB_ROOT + sep)) return c.text("Forbidden", 403);
-  try {
-    const file = await readFile(requested);
-    return new Response(new Uint8Array(file), {
-      headers: { "Content-Type": WEB_MIME[extname(requested)] ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" },
-    });
-  } catch {
+  for (const root of WEB_ROOTS) {
+    const requested = resolve(root, "." + decoded);
+    if (requested !== root && !requested.startsWith(root + sep)) continue;
+    try {
+      const file = await readFile(requested);
+      return new Response(new Uint8Array(file), {
+        headers: { "Content-Type": WEB_MIME[extname(requested)] ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" },
+      });
+    } catch {}
+  }
+  {
     for (const root of WEB_ROOTS) {
       try {
         const index = await readFile(resolve(root, "index.html"));
