@@ -39,7 +39,27 @@ body {
 .bg-surface, .bg-raised, .bg-sheet { color:#17120f; }
 .bg-inset { color:#17120f; }
 .border-border, .border-border-weak, .border-border-strong { border-color:#d6c397; }
-.text-primary { color:#17120f; }
+.text-primary { color:#fff4d2; }
 .text-secondary { color:#51483d; }
 .text-tertiary { color:#85745f; }
 ::selection { color:#fff5d9; background:#ef262d; }
+
+/* Shared KEIKEN card and admin surfaces */
+.keiken-header { background:#171717; border-radius:0 0 2rem 2rem; box-shadow:0 8px 0 #000; }
+.keiken-page { padding-bottom:2.5rem; }
+.keiken-stamp-card { background:#fff4d2; border:2px solid #e7d7aa; box-shadow:0 5px 0 #000; }
+.keiken-stamp-summary { background:#1d1d1d; color:#fff; border-radius:1rem; padding:.8rem .9rem; }
+.keiken-stamp-summary .text-secondary { color:#fff4d2; }
+.keiken-stamp-grid { padding:.1rem .15rem .2rem; }
+.keiken-stamp { border-color:#a99a7c; color:#74654e; background:transparent; }
+.keiken-stamp.bg-accent { background:#d8c9a5; color:#211b15; border-color:#d8c9a5; }
+.keiken-scan-button { background:#ed262e!important; color:white!important; border:2px solid #ff5960; box-shadow:0 4px 0 #8f151b; }
+.keiken-section > h2 { margin-bottom:.55rem; text-shadow:2px 2px 0 #000; }
+.keiken-section > p, .keiken-section > ul { background:#fff4d2; color:#17120f; border-radius:1.1rem; border-color:#e7d7aa; }
+.bg-surface { background-color:#fff4d2; color:#17120f; }
+.bg-surface .text-primary { color:#17120f; }
+.bg-surface .text-secondary { color:#51483d; }
+.bg-surface .text-tertiary { color:#85745f; }
+.keiken-admin-shell { color:#fff4d2; }
+[role="tablist"] { background:#171717!important; border-color:#39332d!important; }
+[role="tab"][aria-selected="true"] { background:#ed262e!important; color:#fff!important; }
