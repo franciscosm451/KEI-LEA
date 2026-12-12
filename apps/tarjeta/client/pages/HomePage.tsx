@@ -9,7 +9,7 @@ import { toast } from "../components/Toast";
 
 type Reward = { id: string; name: string; description: string | null; stamps_cost: number; image_key: string | null };
 type EventRow = { id: string; kind: "stamp" | "redeem" | "visit"; amount: number; reward_name: string | null; created_at: string };
-type Card = { customer: { id: string; name: string; code: string } | null; balance: number; rewards: Reward[]; events: EventRow[] };
+type Card = { customer: { id: string; name: string; code: string; avatar_key: string | null } | null; balance: number; rewards: Reward[]; events: EventRow[] };
 
 async function loadCard(): Promise<Card> {
 	return apiFetch("/app-api/card").then((r) => r.json());
@@ -154,7 +154,7 @@ export default function HomePage() {
 						<p className="font-serif text-[11px] tracking-[0.35em] opacity-80">マンガカフェ · ラーメン</p>
 						<h1 className="mt-1 font-serif text-2xl tracking-tight">Manga Café & Ramen</h1>
 					</div>
-					<ProfileMenu variant="avatar" />
+					<ProfileMenu variant="avatar" avatarKey={card?.customer?.avatar_key ?? null} />
 				</div>
 				{firstName && <p className="mt-4 font-serif text-sm opacity-90">ようこそ、{firstName}さん</p>}
 			</header>
