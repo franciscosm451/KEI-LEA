@@ -15,7 +15,12 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
  const [password,setPassword]=useState("");
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
- const [error,setError]=useState("");\n const [cropFile,setCropFile]=useState<File|null>(null);\n const [cropUrl,setCropUrl]=useState("");\n const [zoom,setZoom]=useState(1);\n const [offsetX,setOffsetX]=useState(0);\n const [offsetY,setOffsetY]=useState(0);
+ const [error,setError]=useState("");
+ const [cropFile,setCropFile]=useState<File|null>(null);
+ const [cropUrl,setCropUrl]=useState("");
+ const [zoom,setZoom]=useState(1);
+ const [offsetX,setOffsetX]=useState(0);
+ const [offsetY,setOffsetY]=useState(0);
  const fileRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{
   let active=true;
