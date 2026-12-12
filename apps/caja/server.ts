@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
 import { createSupabaseAdmin } from "../shared/supabase-server.js";
 import { auth } from "./auth.js";
 
@@ -310,6 +312,36 @@ app.delete("/app-api/staff", async (c) => {
   const { error } = await admin(c).from("staff_members").delete().eq("email", email);
   if (error) throw error;
   return c.json({ ok: true });
+});
+
+
+const WEB_ROOT = resolve(process.cwd(), "public");
+const WEB_MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+  ".gif": "image/gif", ".ico": "image/x-icon", ".woff2": "font/woff2",
+};
+app.get("*", async (c) => {
+  const pathname = new URL(c.req.url).pathname;
+  if (pathname === "/app-api" || pathname.startsWith("/app-api/")) return c.notFound();
+  let requested: string;
+  try { requested = resolve(WEB_ROOT, "." + decodeURIComponent(pathname)); }
+  catch { return c.text("Bad request", 400); }
+  if (requested !== WEB_ROOT && !requested.startsWith(WEB_ROOT + sep)) return c.text("Forbidden", 403);
+  try {
+    const file = await readFile(requested);
+    return new Response(new Uint8Array(file), {
+      headers: { "Content-Type": WEB_MIME[extname(requested)] ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" },
+    });
+  } catch {
+    try {
+      const index = await readFile(resolve(WEB_ROOT, "index.html"));
+      return new Response(new Uint8Array(index), {
+        headers: { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+      });
+    } catch { return c.text("Frontend no disponible", 503); }
+  }
 });
 
 export default app;
