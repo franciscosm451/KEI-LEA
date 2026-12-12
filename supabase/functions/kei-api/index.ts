@@ -187,6 +187,26 @@ Deno.serve(async (req: Request) => {
       return json({ customer, balance: balance ?? 0, events: events ?? [], rewards: rewards ?? [] });
     }
 
+    if (customerMatch && method === "PUT") {
+      if (!isAdmin(staff)) return noAccess();
+      const id = decodeURIComponent(customerMatch[1]);
+      const body = await req.json().catch(() => ({}));
+      const name = String(body.name ?? "").trim();
+      const email = String(body.email ?? "").trim().toLowerCase() || null;
+      if (!name || name.length > 120) return fail("El nombre es obligatorio y debe tener máximo 120 caracteres", 400);
+      if (email && (email.length > 254 || !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email))) {
+        return fail("Escribe un correo válido", 400);
+      }
+      const { data, error } = await admin.from("customers").update({ name, email })
+        .eq("id", id).select("id").maybeSingle();
+      if (error) {
+        if (error.code === "23505") return fail("Ese correo ya está registrado en otro cliente", 409);
+        throw error;
+      }
+      if (!data) return fail("No se encontró al cliente", 404);
+      return json({ ok: true });
+    }
+
     if (path === "/app-api/stamp" && method === "POST") {
       if (!staff) return noAccess();
       const b = await bodyJson(req);
