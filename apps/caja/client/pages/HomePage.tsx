@@ -1,4 +1,5 @@
 import { apiFetch } from "../../../shared/api";
+import { PrivateImage } from "../../../shared/PrivateImage";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
@@ -354,7 +355,7 @@ function RewardsAdmin() {
 
 					<div className="flex items-center gap-4">
 						<div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-inset">
-							{draft.imageKey ? <img src={`/app-api/files/${draft.imageKey}`} alt="" className="size-full object-cover" /> : <Gift className="size-8 text-tertiary" />}
+							{draft.imageKey ? <PrivateImage imageKey={draft.imageKey} alt="" className="size-full object-cover" /> : <Gift className="size-8 text-tertiary" />}
 						</div>
 						<div className="min-w-0 flex-1">
 							<label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-inset">
@@ -425,7 +426,7 @@ function RewardsAdmin() {
 				{(rewards ?? []).map((r) => (
 					<li key={r.id} className="flex items-center gap-3 px-4 py-3">
 						<div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-inset">
-							{r.image_key ? <img src={`/app-api/files/${r.image_key}`} alt="" className="size-full object-cover" /> : <Gift className="size-5 text-tertiary" />}
+							{r.image_key ? <PrivateImage imageKey={r.image_key} alt="" className="size-full object-cover" /> : <Gift className="size-5 text-tertiary" />}
 						</div>
 						<div className={`min-w-0 flex-1 ${r.active ? "" : "opacity-50"}`}>
 							<p className="truncate text-sm font-medium">{r.name}</p>
