@@ -54,7 +54,7 @@ export async function signUpWithEmail(email: string, password: string, fullName:
     password,
     options: {
       data: { full_name: fullName.trim() },
-      emailRedirectTo: window.location.origin,
+      emailRedirectTo: "https://kei-lea-tarjeta-preview-git-preview-80c6a5-franciscosm451-9285.vercel.app",
     },
   });
   if (error) throw error;
