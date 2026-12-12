@@ -23,6 +23,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
  const [offsetY,setOffsetY]=useState(0);
  const [cropDimensions,setCropDimensions]=useState({width:0,height:0});
  const fileRef=useRef<HTMLInputElement>(null);
+ const dragRef=useRef<{x:number;y:number;offsetX:number;offsetY:number}|null>(null);
  useEffect(()=>{
   let active=true;
   getCurrentUser().then(u=>{if(active)setUser(u)}).catch(()=>{});
@@ -114,7 +115,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
     </div>
     {cropFile&&<div className="mb-3 space-y-3 rounded-xl border border-border bg-inset p-3">
      <p className="text-xs font-semibold">Ajusta tu foto</p>
-     <div className="relative mx-auto size-44 overflow-hidden rounded-full border-4 border-white bg-black shadow-md" aria-label="Área de recorte de foto">
+     <div className="relative mx-auto size-44 touch-none cursor-grab overflow-hidden rounded-full border-4 border-white bg-black shadow-md active:cursor-grabbing" aria-label="Área de recorte de foto" onPointerDown={e=>{if(!cropDimensions.width)return;e.currentTarget.setPointerCapture(e.pointerId);dragRef.current={x:e.clientX,y:e.clientY,offsetX,offsetY}}} onPointerMove={e=>{const start=dragRef.current;if(!start||!cropDimensions.width)return;const scale=Math.max(176/cropDimensions.width,176/cropDimensions.height)*zoom;const maxX=Math.max(1,(cropDimensions.width*scale-176)/2),maxY=Math.max(1,(cropDimensions.height*scale-176)/2);setOffsetX(Math.max(-1,Math.min(1,start.offsetX-(e.clientX-start.x)/maxX)));setOffsetY(Math.max(-1,Math.min(1,start.offsetY-(e.clientY-start.y)/maxY)))}} onPointerUp={()=>{dragRef.current=null}} onPointerCancel={()=>{dragRef.current=null}}>
       {(()=>{const scale=cropDimensions.width?Math.max(176/cropDimensions.width,176/cropDimensions.height)*zoom:1;const w=cropDimensions.width?cropDimensions.width*scale:176,h=cropDimensions.height?cropDimensions.height*scale:176;return <img src={cropUrl} alt="Vista previa del recorte" onLoad={e=>{const el=e.currentTarget;if(!cropDimensions.width)setCropDimensions({width:el.naturalWidth,height:el.naturalHeight})}} draggable={false} className="absolute max-w-none select-none" style={{width:w,height:h,left:`calc(50% - ${w/2}px - ${offsetX*Math.max(0,(w-176)/2)}px)`,top:`calc(50% - ${h/2}px - ${offsetY*Math.max(0,(h-176)/2)}px)`}}/>})()}
      </div>
      <label className="block text-xs">Zoom <input aria-label="Zoom de foto" type="range" min="1" max="3" step=".05" value={zoom} onChange={e=>setZoom(Number(e.target.value))} className="mt-1 w-full"/></label>
