@@ -538,8 +538,8 @@ export default function HomePage() {
 		: [["stamps", "Sellos"]];
 
 	return (
-		<div className="mx-auto w-full max-w-xl px-4 pb-16 pt-5">
-			<header className="flex items-center justify-between gap-3">
+		<div className="keiken-admin-shell mx-auto w-full max-w-xl px-4 pb-16 pt-5">
+			<header className="keiken-header -mx-4 -mt-5 mb-5 flex items-center justify-between gap-3 px-5 py-5">
 				<div>
 					<p className="font-serif text-[11px] tracking-[0.3em] text-accent-ink">会計</p>
 					<h1 className="font-serif text-2xl tracking-tight">Caja</h1>
