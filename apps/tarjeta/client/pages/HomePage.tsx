@@ -154,6 +154,7 @@ export default function HomePage() {
 						<p className="font-serif text-[11px] tracking-[0.35em] opacity-80">マンガカフェ · ラーメン</p>
 						<h1 className="mt-1 font-serif text-2xl tracking-tight">Manga Café & Ramen</h1>
 					</div>
+					{/* La foto de perfil se administra desde el menú de cuenta. */}
 					<ProfileMenu variant="avatar" avatarKey={card?.customer?.avatar_key ?? null} />
 				</div>
 				{firstName && <p className="mt-4 font-serif text-sm opacity-90">ようこそ、{firstName}さん</p>}
