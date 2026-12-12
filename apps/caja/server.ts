@@ -315,7 +315,11 @@ app.delete("/app-api/staff", async (c) => {
 });
 
 
-const WEB_ROOT = resolve(process.cwd(), "public");
+const WEB_ROOTS = [
+  resolve(process.cwd(), "public"),
+  resolve(process.cwd(), "apps/caja/public"),
+  resolve(new URL(".", import.meta.url).pathname, "public"),
+];
 const WEB_MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
@@ -335,12 +339,15 @@ app.get("*", async (c) => {
       headers: { "Content-Type": WEB_MIME[extname(requested)] ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" },
     });
   } catch {
-    try {
-      const index = await readFile(resolve(WEB_ROOT, "index.html"));
-      return new Response(new Uint8Array(index), {
-        headers: { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff" },
-      });
-    } catch { return c.text("Frontend no disponible", 503); }
+    for (const root of WEB_ROOTS) {
+      try {
+        const index = await readFile(resolve(root, "index.html"));
+        return new Response(new Uint8Array(index), {
+          headers: { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+        });
+      } catch {}
+    }
+    return c.text("Frontend no disponible", 503);
   }
 });
 
