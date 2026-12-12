@@ -12,6 +12,7 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
 
   const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   const requestUrl = new URL(raw, window.location.origin);
+  const headers = new Headers(init.headers);
   if (requestUrl.pathname === "/app-api" || requestUrl.pathname.startsWith("/app-api/")) {
     const env = (import.meta as ImportMeta & { env?: { VITE_SUPABASE_URL?: string; VITE_SUPABASE_PUBLISHABLE_KEY?: string } }).env ?? {};
     const base = env.VITE_SUPABASE_URL;
@@ -24,7 +25,6 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
     requestUrl.port = new URL(base).port;
   }
 
-  const headers = new Headers(init.headers);
   if (data.session?.access_token) {
     headers.set("Authorization", "Bearer " + data.session.access_token);
   }
