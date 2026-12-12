@@ -1,4 +1,5 @@
 import { apiFetch } from "../../../shared/api";
+import { PrivateImage } from "../../../shared/PrivateImage";
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import jsQR from "jsqr";
@@ -237,7 +238,7 @@ export default function HomePage() {
 										return (
 											<li key={r.id} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">
 												{r.image_key ? (
-													<img src={`/app-api/files/${r.image_key}`} alt={r.name} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+													<PrivateImage imageKey={r.image_key} alt={r.name} className="aspect-[4/3] w-full object-cover" />
 												) : (
 													<div className="flex aspect-[4/3] items-center justify-center bg-inset text-tertiary">
 														<Gift className="size-8" />
