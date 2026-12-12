@@ -1,15 +1,30 @@
 import { getSupabaseBrowserClient } from "./supabase-browser";
 
 /**
- * Same-origin API fetch that forwards the active Supabase access token to Hono.
- * The backend must still verify the token and enforce staff/customer permissions.
+ * Sends authenticated API requests to the shared Supabase Edge Function.
+ * Only the user's short-lived access token is forwarded; secret keys never
+ * leave Supabase.
  */
 export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const supabase = getSupabaseBrowserClient();
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+
+  const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+  const requestUrl = new URL(raw, window.location.origin);
+  if (requestUrl.pathname === "/app-api" || requestUrl.pathname.startsWith("/app-api/")) {
+    const env = (import.meta as ImportMeta & { env?: { VITE_SUPABASE_URL?: string } }).env ?? {};
+    const base = env.VITE_SUPABASE_URL;
+    if (!base) throw new Error("Falta configurar VITE_SUPABASE_URL.");
+    requestUrl.pathname = "/functions/v1/kei-api" + requestUrl.pathname;
+    requestUrl.host = new URL(base).host;
+    requestUrl.protocol = new URL(base).protocol;
+    requestUrl.port = new URL(base).port;
+  }
+
   const headers = new Headers(init.headers);
   if (data.session?.access_token) {
-    headers.set("Authorization", `Bearer ${data.session.access_token}`);
+    headers.set("Authorization", "Bearer " + data.session.access_token);
   }
-  return fetch(input, { ...init, headers });
+  return fetch(requestUrl.toString(), { ...init, headers });
 }
