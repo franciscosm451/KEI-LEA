@@ -159,7 +159,7 @@ export default function HomePage() {
 	return (
 		<div className="keiken-page mx-auto w-full max-w-md pb-16">
 			<header className="keiken-header rounded-b-[2rem] px-5 pb-7 pt-6 text-white">
-				<div className="flex items-start justify-between gap-3">
+				<div className="flex items-center justify-between gap-3">
 					<div>
 						<p className="font-serif text-[11px] tracking-[0.35em] opacity-80">マンガカフェ · ラーメン</p>
 						<h1 className="mt-1 font-serif text-3xl tracking-tight">KEIKEN</h1>
