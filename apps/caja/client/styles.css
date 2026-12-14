@@ -8,3 +8,38 @@ button,input,textarea,select{font:inherit}
 /* Reglas después de Tailwind para que las familias tipográficas no sean sobrescritas. */
 .font-serif{font-family:"Gasoek One","Arial Black",sans-serif!important;font-weight:400;letter-spacing:.015em}
 .font-sans{font-family:"Century Gothic",CenturyGothic,AppleGothic,Arial,sans-serif!important}
+
+/* KEIKEN contrast fixes — keep dark surfaces readable after Tailwind utilities */
+body { color: #fff4d2 !important; }
+.text-primary { color: #fff4d2 !important; }
+.text-secondary { color: #e8d9b8 !important; }
+.text-tertiary { color: #c2b28f !important; }
+.bg-surface, .bg-raised, .bg-sheet, .bg-inset {
+  color: #17120f !important;
+}
+.bg-surface .text-primary, .bg-raised .text-primary, .bg-sheet .text-primary,
+.bg-inset .text-primary { color: #17120f !important; }
+.bg-surface .text-secondary, .bg-raised .text-secondary, .bg-sheet .text-secondary,
+.bg-inset .text-secondary { color: #51483d !important; }
+.bg-surface .text-tertiary, .bg-raised .text-tertiary, .bg-sheet .text-tertiary,
+.bg-inset .text-tertiary { color: #85745f !important; }
+.bg-background { color: #fff4d2 !important; }
+.bg-background input, .bg-background textarea, .bg-background select {
+  color: #fff4d2 !important;
+  caret-color: #fff4d2;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+textarea, select {
+  color: #17120f;
+}
+input.bg-background, textarea.bg-background, select.bg-background,
+input[class*="bg-[#"], textarea[class*="bg-[#"] {
+  color: #fff4d2 !important;
+  caret-color: #fff4d2;
+}
+input::placeholder, textarea::placeholder { color: #9b927f; opacity: 1; }
+.keiken-admin-shell, .keiken-section > h2 { color: #fff4d2 !important; }
+.keiken-header, .keiken-header * { color: #fff4d2; }
+.keiken-stamp-summary, .keiken-stamp-summary * { color: #fff4d2; }
+[role="tablist"] button[role="tab"] { color: #fff4d2; }
+[role="tablist"] button[role="tab"][aria-selected="true"] { color: #fff !important; }
