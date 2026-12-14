@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90">
-<g fill="none" stroke="#484848" stroke-width="3.2" stroke-linecap="round">
-<path d="M-40 90a40 40 0 0 1 80 0 M-31 90a31 31 0 0 1 62 0 M-22 90a22 22 0 0 1 44 0 M-13 90a13 13 0 0 1 26 0"/>
-<path d="M40 90a40 40 0 0 1 80 0 M49 90a31 31 0 0 1 62 0 M58 90a22 22 0 0 1 44 0 M67 90a13 13 0 0 1 26 0"/>
-<path d="M120 90a40 40 0 0 1 80 0 M129 90a31 31 0 0 1 62 0 M138 90a22 22 0 0 1 44 0 M147 90a13 13 0 0 1 26 0"/>
-<path d="M0 0a40 40 0 0 1 80 0 M9 0a31 31 0 0 1 62 0 M18 0a22 22 0 0 1 44 0 M27 0a13 13 0 0 1 26 0"/>
-<path d="M80 0a40 40 0 0 1 80 0 M89 0a31 31 0 0 1 62 0 M98 0a22 22 0 0 1 44 0 M107 0a13 13 0 0 1 26 0"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160">
+<defs>
+ <g id="wave" fill="none" stroke="#c9c3b7" stroke-width="4.2" stroke-linecap="round" opacity=".32">
+  <path d="M-48 0a48 48 0 0 1 96 0 M-38 0a38 38 0 0 1 76 0 M-28 0a28 28 0 0 1 56 0 M-18 0a18 18 0 0 1 36 0"/>
+ </g>
+</defs>
+<use href="#wave" x="0" y="80"/><use href="#wave" x="80" y="80"/><use href="#wave" x="160" y="80"/><use href="#wave" x="240" y="80"/>
+<use href="#wave" x="40" y="0"/><use href="#wave" x="120" y="0"/><use href="#wave" x="200" y="0"/>
+<use href="#wave" x="40" y="160"/><use href="#wave" x="120" y="160"/><use href="#wave" x="200" y="160"/>
+</svg>
