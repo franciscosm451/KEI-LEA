@@ -179,9 +179,18 @@ Deno.serve(async (req: Request) => {
       if (!user) return fail("Inicia sesión para continuar.", 401);
       const customerId = await customerIdForUser(user.id);
       if (!customerId) return fail("No encontramos tu tarjeta vinculada.", 404);
-      const { error } = await admin.from("customers").update({ password_reset_required: false })
+      const body = await bodyJson(req);
+      const password = String(body.password ?? "");
+      if (password.length < 8 || password.length > 72) return fail("La contraseña debe tener entre 8 y 72 caracteres.");
+      const { data: security, error: securityError } = await admin.from("customers")
+        .select("password_reset_required").eq("id", customerId).maybeSingle();
+      if (securityError) throw securityError;
+      if (!security?.password_reset_required) return fail("No hay una recuperación pendiente para esta cuenta.", 409);
+      const { error: passwordError } = await admin.auth.admin.updateUserById(user.id, { password });
+      if (passwordError) return fail(passwordError.message || "No se pudo actualizar la contraseña.");
+      const { error: updateError } = await admin.from("customers").update({ password_reset_required: false })
         .eq("id", customerId);
-      if (error) throw error;
+      if (updateError) throw updateError;
       return json({ ok: true });
     }
 
