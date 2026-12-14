@@ -35,12 +35,13 @@ async function currentUser(req: Request) {
   const token = header.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token || !SECRET || !SUPABASE_URL) return null;
   const { data, error } = await admin.auth.getUser(token);
-  if (error || !data.user?.email) return null;
+  if (error || !data.user || (!data.user.email && !data.user.phone)) return null;
   const user = data.user;
   const meta = user.user_metadata ?? {};
   return {
     id: user.id,
-    email: user.email.trim().toLowerCase(),
+    email: user.email?.trim().toLowerCase() ?? null,
+    phone: user.phone ?? null,
     name: typeof meta.full_name === "string" ? meta.full_name :
       typeof meta.name === "string" ? meta.name : null,
   };
@@ -52,6 +53,7 @@ async function getStaff(user: any) {
     .eq("supabase_user_id", user.id).maybeSingle();
   if (error) throw error;
   if (linked) return { email: linked.email, user_id: user.id, name: linked.name, role: linked.role };
+  if (!user.email) return null;
   const { data: byEmail, error: linkError } = await admin.from("staff_members")
     .update({ supabase_user_id: user.id, ...(user.name ? { name: user.name } : {}) })
     .ilike("email", user.email).is("supabase_user_id", null)
@@ -85,8 +87,101 @@ Deno.serve(async (req: Request) => {
   try {
     const user = await currentUser(req);
     const staff = await getStaff(user);
-    const isCustomerRoute = path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
+    const isCustomerRoute = path === "/app-api/card" || path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
+    if (path === "/app-api/register" && method === "POST") {
+    if (path === "/app-api/register" && method === "POST") {
+      const b = await bodyJson(req);
+      const name = String(b.name ?? "").trim();
+      const nickname = String(b.nickname ?? "").trim();
+      const rawPhone = String(b.phone ?? "").trim();
+      const phoneDigits = rawPhone.replace(/\\D/g, "");
+      const phone = phoneDigits.length === 10 ? "+52" + phoneDigits :
+        phoneDigits.length === 12 && phoneDigits.startsWith("52") ? "+" + phoneDigits : rawPhone;
+      const password = String(b.password ?? "");
+      if (name.length < 2 || name.length > 120) return fail("Escribe tu nombre completo (máximo 120 caracteres).");
+      if (!/^[\\p{L}\\p{N}_-]{3,24}$/u.test(nickname)) return fail("El nickname debe tener entre 3 y 24 caracteres: letras, números, guion o guion bajo.");
+      if (!/^\\+52\\d{10}$/.test(phone)) return fail("Escribe un celular mexicano de 10 dígitos.");
+      if (password.length < 8 || password.length > 72) return fail("La contraseña debe tener entre 8 y 72 caracteres.");
+      const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+      const ipHash = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join("");
+      const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const { count, error: rateError } = await admin.from("customer_signup_attempts")
+        .select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since);
+      if (rateError) throw rateError;
+      if ((count ?? 0) >= 5) return fail("Has intentado crear varias cuentas. Espera 10 minutos y vuelve a intentarlo.", 429);
+      const { error: attemptError } = await admin.from("customer_signup_attempts").insert({ ip_hash: ipHash });
+      if (attemptError) throw attemptError;
+      const [{ data: phoneMatch, error: phoneError }, { data: nickMatch, error: nickError }] = await Promise.all([
+        admin.from("customers").select("id").eq("phone", phone).limit(1).maybeSingle(),
+        admin.from("customers").select("id").ilike("nickname", nickname).limit(1).maybeSingle(),
+      ]);
+      if (phoneError) throw phoneError;
+      if (nickError) throw nickError;
+      if (phoneMatch) return fail("Ese número ya está registrado. Si es tu cuenta, solicita ayuda en Caja.", 409);
+      if (nickMatch) return fail("Ese nickname ya está ocupado. Elige otro.", 409);
+      const { data: created, error: createError } = await admin.auth.admin.createUser({
+        phone, password, phone_confirm: true,
+        user_metadata: { full_name: name, nickname },
+      });
+      if (createError || !created.user) {
+        const message = errorText(createError).toLowerCase();
+        if (message.includes("already") || message.includes("unique") || message.includes("phone")) {
+          return fail("Ese número ya está registrado. Solicita ayuda en Caja si necesitas recuperar tu cuenta.", 409);
+        }
+        throw createError ?? new Error("No se pudo crear la cuenta.");
+      }
+      const customerId = created.user.id;
+      const { error: customerError } = await admin.from("customers").insert({
+        id: customerId, name, nickname, phone, email: null, code: newCode(),
+      });
+      if (customerError) {
+        await admin.auth.admin.deleteUser(customerId);
+        if (customerError.code === "23505") return fail("El número o nickname ya está registrado. Revisa los datos e inténtalo de nuevo.", 409);
+        throw customerError;
+      }
+      const { error: linkError } = await admin.from("account_links").insert({
+        supabase_user_id: customerId, customer_id: customerId,
+      });
+      if (linkError) {
+        await admin.from("customers").delete().eq("id", customerId);
+        await admin.auth.admin.deleteUser(customerId);
+        throw linkError;
+      }
+      return json({ ok: true });
+    }
+
+    }
     if (isCustomerRoute && !user) return fail("Inicia sesión para continuar.", 401);
+    if (isCustomerRoute && user) {
+      const linkedCustomer = await customerIdForUser(user.id);
+      if (linkedCustomer) {
+        const { data: security, error: securityError } = await admin.from("customers")
+          .select("password_reset_required").eq("id", linkedCustomer).maybeSingle();
+        if (securityError) throw securityError;
+        if (security?.password_reset_required) return fail("Por seguridad, primero debes cambiar tu contraseña temporal.", 428);
+      }
+    }
+
+    if (path === "/app-api/account-status" && method === "GET") {
+      if (!user) return fail("Inicia sesión para continuar.", 401);
+      const customerId = await customerIdForUser(user.id);
+      if (!customerId) return json({ passwordResetRequired: false });
+      const { data, error } = await admin.from("customers")
+        .select("password_reset_required").eq("id", customerId).maybeSingle();
+      if (error) throw error;
+      return json({ passwordResetRequired: Boolean(data?.password_reset_required) });
+    }
+
+    if (path === "/app-api/password-reset-complete" && method === "POST") {
+      if (!user) return fail("Inicia sesión para continuar.", 401);
+      const customerId = await customerIdForUser(user.id);
+      if (!customerId) return fail("No encontramos tu tarjeta vinculada.", 404);
+      const { error } = await admin.from("customers").update({ password_reset_required: false })
+        .eq("id", customerId);
+      if (error) throw error;
+      return json({ ok: true });
+    }
 
     if (path === "/app-api/access" && method === "GET") {
       return json({ role: staff?.role ?? null });
@@ -100,7 +195,7 @@ Deno.serve(async (req: Request) => {
       if (rewardsError) throw rewardsError;
       if (!customerId) return json({ customer: null, balance: 0, rewards: rewards ?? [], events: [] });
       const [{ data: customer, error: customerError }, { data: events, error: eventsError }, { data: balance, error: balanceError }] = await Promise.all([
-        admin.from("customers").select("id,name,code,avatar_key").eq("id", customerId).maybeSingle(),
+        admin.from("customers").select("id,name,nickname,phone,code,avatar_key").eq("id", customerId).maybeSingle(),
         admin.from("stamp_events").select("id,kind,amount,reward_name,created_at").eq("customer_id", customerId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(15),
         admin.rpc("kei_customer_balance", { p_customer_id: customerId }),
       ]);
@@ -233,17 +328,60 @@ Deno.serve(async (req: Request) => {
       return json({ customer, balance: balance ?? 0, events: events ?? [], rewards: rewards ?? [] });
     }
 
+    if (customerMatch && method === "POST" && customerMatch[1] && url.pathname.endsWith("/recover")) {
+      if (!isAdmin(staff)) return noAccess();
+      const id = decodeURIComponent(customerMatch[1]);
+      const { data: customer, error: customerError } = await admin.from("customers")
+        .select("id,name,phone").eq("id", id).maybeSingle();
+      if (customerError) throw customerError;
+      if (!customer) return fail("No se encontró al cliente.", 404);
+      const { data: link, error: linkError } = await admin.from("account_links")
+        .select("supabase_user_id").eq("customer_id", id).maybeSingle();
+      if (linkError) throw linkError;
+      if (!link?.supabase_user_id) return fail("Este cliente todavía no tiene una cuenta de acceso vinculada.", 409);
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+      const random = crypto.getRandomValues(new Uint8Array(20));
+      const temporaryPassword = Array.from(random, b => chars[b % chars.length]).join("");
+      const { error: passwordError } = await admin.auth.admin.updateUserById(link.supabase_user_id, {
+        password: temporaryPassword,
+      });
+      if (passwordError) throw passwordError;
+      const { error: updateError } = await admin.from("customers").update({
+        password_reset_required: true, last_password_reset_at: new Date().toISOString(),
+        last_password_reset_by: user.id,
+      }).eq("id", id);
+      if (updateError) throw updateError;
+      return json({ ok: true, temporaryPassword, customerName: customer.name });
+    }
+
     if (customerMatch && method === "PUT") {
       if (!isAdmin(staff)) return noAccess();
       const id = decodeURIComponent(customerMatch[1]);
       const body = await req.json().catch(() => ({}));
       const name = String(body.name ?? "").trim();
       const email = String(body.email ?? "").trim().toLowerCase() || null;
+      const nickname = String(body.nickname ?? "").trim() || null;
+      const rawPhone = String(body.phone ?? "").trim();
+      const digits = rawPhone.replace(/\\D/g, "");
+      const phone = !rawPhone ? null : digits.length === 10 ? "+52" + digits :
+        digits.length === 12 && digits.startsWith("52") ? "+" + digits : rawPhone;
       if (!name || name.length > 120) return fail("El nombre es obligatorio y debe tener máximo 120 caracteres", 400);
-      if (email && (email.length > 254 || !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email))) {
-        return fail("Escribe un correo válido", 400);
+      if (email && (email.length > 254 || !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email))) return fail("Escribe un correo válido", 400);
+      if (nickname && !/^[\\p{L}\\p{N}_-]{3,24}$/u.test(nickname)) return fail("El nickname debe tener entre 3 y 24 caracteres: letras, números, guion o guion bajo.");
+      if (phone && !/^\\+52\\d{10}$/.test(phone)) return fail("Escribe un celular mexicano de 10 dígitos.");
+      const { data: link, error: linkError } = await admin.from("account_links")
+        .select("supabase_user_id").eq("customer_id", id).maybeSingle();
+      if (linkError) throw linkError;
+      if (link?.supabase_user_id && phone) {
+        const { error: authUpdateError } = await admin.auth.admin.updateUserById(link.supabase_user_id, {
+          phone, phone_confirm: true, user_metadata: { full_name: name, nickname },
+        });
+        if (authUpdateError) {
+          if (String(authUpdateError.message).toLowerCase().includes("already")) return fail("Ese celular ya está vinculado a otra cuenta.", 409);
+          throw authUpdateError;
+        }
       }
-      const { data, error } = await admin.from("customers").update({ name, email })
+      const { data, error } = await admin.from("customers").update({ name, email, nickname, phone })
         .eq("id", id).select("id").maybeSingle();
       if (error) {
         if (error.code === "23505") return fail("Ese correo ya está registrado en otro cliente", 409);
