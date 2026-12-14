@@ -1,6 +1,8 @@
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "./supabase-browser";
 
+const AUTH_REDIRECT_URL = "https://keiken-kado.vercel.app";
+
 export async function signInWithEmail(email: string, password: string) {
   const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({
     email: email.trim().toLowerCase(),
@@ -10,10 +12,10 @@ export async function signInWithEmail(email: string, password: string) {
   return data;
 }
 
-export async function sendPasswordRecovery(email: string, redirectTo: string) {
+export async function sendPasswordRecovery(email: string) {
   const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(
     email.trim().toLowerCase(),
-    { redirectTo },
+    { redirectTo: AUTH_REDIRECT_URL },
   );
   if (error) throw error;
 }
@@ -54,7 +56,7 @@ export async function signUpWithEmail(email: string, password: string, fullName:
     password,
     options: {
       data: { full_name: fullName.trim() },
-      emailRedirectTo: "https://kei-lea-tarjeta-preview-git-preview-80c6a5-franciscosm451-9285.vercel.app",
+      emailRedirectTo: AUTH_REDIRECT_URL,
     },
   });
   if (error) throw error;
