@@ -56,13 +56,15 @@ export async function sendPasswordRecovery(email: string) {
 }
 
 export async function setNewPassword(password: string) {
-  if (password.length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
-  const { data, error } = await getSupabaseBrowserClient().auth.updateUser({ password });
-  if (error) throw error;
-  const response = await apiFetch("/app-api/password-reset-complete", { method: "POST" });
+  if (password.length < 8 || password.length > 72) throw new Error("La contraseña debe tener entre 8 y 72 caracteres.");
+  const response = await apiFetch("/app-api/password-reset-complete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || "No se pudo completar la recuperación.");
-  return data.user;
+  return getCurrentUser();
 }
 
 export async function signOut() {
