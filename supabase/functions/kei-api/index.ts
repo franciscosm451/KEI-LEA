@@ -344,6 +344,7 @@ Deno.serve(async (req: Request) => {
         .select("id,name,phone").eq("id", id).maybeSingle();
       if (customerError) throw customerError;
       if (!customer) return fail("No se encontró al cliente.", 404);
+      if (!customer.phone) return fail("Primero registra el celular del cliente en Editar ficha antes de recuperar su acceso.", 409);
       const { data: link, error: linkError } = await admin.from("account_links")
         .select("supabase_user_id").eq("customer_id", id).maybeSingle();
       if (linkError) throw linkError;
