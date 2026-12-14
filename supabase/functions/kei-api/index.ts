@@ -365,13 +365,13 @@ Deno.serve(async (req: Request) => {
       const email = String(body.email ?? "").trim().toLowerCase() || null;
       const nickname = String(body.nickname ?? "").trim() || null;
       const rawPhone = String(body.phone ?? "").trim();
-      const digits = rawPhone.replace(/\\D/g, "");
+      const digits = rawPhone.replace(/\D/g, "");
       const phone = !rawPhone ? null : digits.length === 10 ? "+52" + digits :
         digits.length === 12 && digits.startsWith("52") ? "+" + digits : rawPhone;
       if (!name || name.length > 120) return fail("El nombre es obligatorio y debe tener máximo 120 caracteres", 400);
-      if (email && (email.length > 254 || !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email))) return fail("Escribe un correo válido", 400);
-      if (nickname && !/^[\\p{L}\\p{N}_-]{3,24}$/u.test(nickname)) return fail("El nickname debe tener entre 3 y 24 caracteres: letras, números, guion o guion bajo.");
-      if (phone && !/^\\+52\\d{10}$/.test(phone)) return fail("Escribe un celular mexicano de 10 dígitos.");
+      if (email && (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) return fail("Escribe un correo válido", 400);
+      if (nickname && !/^[\p{L}\p{N}_-]{3,24}$/u.test(nickname)) return fail("El nickname debe tener entre 3 y 24 caracteres: letras, números, guion o guion bajo.");
+      if (phone && !/^\+52\d{10}$/.test(phone)) return fail("Escribe un celular mexicano de 10 dígitos.");
       const { data: link, error: linkError } = await admin.from("account_links")
         .select("supabase_user_id").eq("customer_id", id).maybeSingle();
       if (linkError) throw linkError;
