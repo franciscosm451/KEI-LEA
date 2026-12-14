@@ -14,6 +14,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
  const [fullName,setFullName]=useState("");
  const [nickname,setNickname]=useState("");
  const [password,setPassword]=useState("");
+ const [confirmPassword,setConfirmPassword]=useState("");
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const [error,setError]=useState("");
@@ -44,6 +45,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
  async function submit(e:React.FormEvent){
   e.preventDefault();setBusy(true);setError("");setMessage("");
   try{
+   if(mode!=="login"&&password!==confirmPassword)throw new Error("Las contraseñas no coinciden.");
    if(mode==="login"){
     await signInWithPhone(phone,password);
     const current=await getCurrentUser();
@@ -53,7 +55,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
      setMode("password");
      setMessage("Caja te proporcionó una contraseña temporal. Crea una nueva para continuar.");
     }else{
-     await qc.invalidateQueries();setOpen(false);setPassword("");
+     await qc.invalidateQueries();setOpen(false);setPassword("");setConfirmPassword("");
     }
    }else if(mode==="signup"){
     await registerWithPhone(phone,password,fullName,nickname);
@@ -136,10 +138,11 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
     <p className="text-xs text-secondary">{mode==="login"?"Inicia sesión con tu celular y contraseña.":mode==="signup"?"Crea tu cuenta de KEIKEN con tus datos.":"Caja te proporcionó una contraseña temporal. Crea una nueva contraseña para continuar."}</p>
     {mode==="signup"&&<>
      <label className="block text-xs font-medium text-secondary">Nombre completo<input type="text" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} maxLength={120} className="mt-1 w-full rounded-xl border border-border bg-[#242424] px-3 py-2.5 text-sm text-white caret-white placeholder:text-white/50 focus:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/20"/></label>
-     <label className="block text-xs font-medium text-secondary">Nickname personalizado<input type="text" required autoComplete="nickname" value={nickname} onChange={e=>setNickname(e.target.value)} minLength={3} maxLength={24} pattern="[A-Za-z0-9_\\-]+" placeholder="Ej. KadoFan_24" className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>
+     <label className="block text-xs font-medium text-secondary">Nickname personalizado<input type="text" required autoComplete="nickname" value={nickname} onChange={e=>setNickname(e.target.value)} minLength={3} maxLength={24} pattern="[A-Za-z0-9_-]+" placeholder="Ej. KadoFan_24" className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>
     </>}
     {mode!=="password"&&<label className="block text-xs font-medium text-secondary">Número de celular<input type="tel" required autoComplete="tel" inputMode="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="10 dígitos" className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
     <label className="block text-xs font-medium text-secondary">{mode==="password"?"Nueva contraseña":"Contraseña"}<input type="password" required minLength={8} maxLength={72} autoComplete={mode==="login"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>
+    {mode!=="login"&&<label className="block text-xs font-medium text-secondary">Confirmar contraseña<input type="password" required minLength={8} maxLength={72} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
     {mode==="signup"&&<p className="text-[11px] leading-relaxed text-secondary">No enviaremos SMS ni correo. Tu número no se verifica automáticamente; si pierdes el acceso, el personal podrá ayudarte en Caja después de comprobar tu identidad.</p>}
     {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}{message&&<p className="text-xs text-emerald-700">{message}</p>}
     <button disabled={busy} className="w-full rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?"Procesando…":mode==="login"?"Iniciar sesión":mode==="signup"?"Crear cuenta":"Guardar contraseña"}</button>
