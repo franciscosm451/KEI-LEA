@@ -249,7 +249,7 @@ function Find() {
 											<p className="truncate text-sm font-medium">{h.name}</p>
 											<p className="truncate text-xs text-secondary">
 												<span className="font-mono tracking-widest">{h.code}</span>
-												{h.nickname ? ` · @${h.nickname}` : ""}{h.phone ? ` · ${h.phone}` : h.email ? ` · ${h.email}` : ""}}
+												{h.nickname ? ` · @${h.nickname}` : ""}{h.phone ? ` · ${h.phone}` : h.email ? ` · ${h.email}` : ""}
 											</p>
 										</div>
 										<span className="text-sm tabular-nums text-secondary">{sellos(h.balance)}</span>
