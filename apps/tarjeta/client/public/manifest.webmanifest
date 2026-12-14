@@ -1,0 +1,18 @@
+{
+  "name": "KEIKEN Kado",
+  "short_name": "KEIKEN Kado",
+  "description": "Tu tarjeta de lealtad KEIKEN.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f1e8",
+  "theme_color": "#f5f1e8",
+  "icons": [
+    {
+      "src": "/kado-icon.png.jpeg",
+      "sizes": "any",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
