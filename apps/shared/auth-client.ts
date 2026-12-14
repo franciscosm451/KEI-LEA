@@ -1,5 +1,6 @@
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "./supabase-browser";
+import { apiFetch } from "./api";
 
 const AUTH_REDIRECT_URL = "https://keiken-kado.vercel.app";
 
@@ -10,6 +11,40 @@ export async function signInWithEmail(email: string, password: string) {
   });
   if (error) throw error;
   return data;
+}
+
+function normalizeMexicanPhone(value: string) {
+  const digits = value.replace(/\\D/g, "");
+  if (digits.length === 10) return "+52" + digits;
+  if (digits.length === 12 && digits.startsWith("52")) return "+" + digits;
+  return value.trim();
+}
+
+export async function signInWithPhone(phone: string, password: string) {
+  const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({
+    phone: normalizeMexicanPhone(phone),
+    password,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function registerWithPhone(phone: string, password: string, fullName: string, nickname: string) {
+  const response = await apiFetch("/app-api/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: normalizeMexicanPhone(phone), password, name: fullName, nickname }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo crear la cuenta.");
+  return signInWithPhone(phone, password);
+}
+
+export async function getAccountStatus(): Promise<{ passwordResetRequired: boolean }> {
+  const response = await apiFetch("/app-api/account-status");
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo consultar el estado de la cuenta.");
+  return { passwordResetRequired: Boolean(result.passwordResetRequired) };
 }
 
 export async function sendPasswordRecovery(email: string) {
@@ -24,6 +59,9 @@ export async function setNewPassword(password: string) {
   if (password.length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
   const { data, error } = await getSupabaseBrowserClient().auth.updateUser({ password });
   if (error) throw error;
+  const response = await apiFetch("/app-api/password-reset-complete", { method: "POST" });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo completar la recuperación.");
   return data.user;
 }
 
