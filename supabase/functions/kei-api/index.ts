@@ -286,7 +286,7 @@ Deno.serve(async (req: Request) => {
       if (q.length < 2) return json([]);
       const escaped = q.replace(/[%,().*]/g, " ");
       const { data, error } = await admin.from("customers").select("id,name,email,nickname,phone,code")
-        .or("code.ilike." + escaped + ",name.ilike.%" + escaped + "%,email.ilike.%" + escaped + "%").limit(20);
+        .or("code.ilike." + escaped + ",name.ilike.%" + escaped + "%,nickname.ilike.%" + escaped + "%,phone.ilike.%" + escaped + "%,email.ilike.%" + escaped + "%").limit(20);
       if (error) throw error;
       const ids = (data ?? []).map((row: any) => row.id);
       const { data: summaries, error: summaryError } = ids.length
