@@ -89,19 +89,19 @@ Deno.serve(async (req: Request) => {
     const staff = await getStaff(user);
     const isCustomerRoute = path === "/app-api/card" || path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
     if (path === "/app-api/register" && method === "POST") {
-    if (path === "/app-api/register" && method === "POST") {
       const b = await bodyJson(req);
       const name = String(b.name ?? "").trim();
       const nickname = String(b.nickname ?? "").trim();
       const rawPhone = String(b.phone ?? "").trim();
-      const phoneDigits = rawPhone.replace(/\\D/g, "");
+      const phoneDigits = rawPhone.replace(/\D/g, "");
       const phone = phoneDigits.length === 10 ? "+52" + phoneDigits :
         phoneDigits.length === 12 && phoneDigits.startsWith("52") ? "+" + phoneDigits : rawPhone;
       const password = String(b.password ?? "");
       if (name.length < 2 || name.length > 120) return fail("Escribe tu nombre completo (máximo 120 caracteres).");
-      if (!/^[\\p{L}\\p{N}_-]{3,24}$/u.test(nickname)) return fail("El nickname debe tener entre 3 y 24 caracteres: letras, números, guion o guion bajo.");
-      if (!/^\\+52\\d{10}$/.test(phone)) return fail("Escribe un celular mexicano de 10 dígitos.");
+      if (!/^[\p{L}\p{N}_-]{3,24}$/u.test(nickname)) return fail("El nickname debe tener entre 3 y 24 caracteres: letras, números, guion o guion bajo.");
+      if (!/^\+52\d{10}$/.test(phone)) return fail("Escribe un celular mexicano de 10 dígitos.");
       if (password.length < 8 || password.length > 72) return fail("La contraseña debe tener entre 8 y 72 caracteres.");
+
       const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
       const ipHash = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join("");
@@ -112,6 +112,7 @@ Deno.serve(async (req: Request) => {
       if ((count ?? 0) >= 5) return fail("Has intentado crear varias cuentas. Espera 10 minutos y vuelve a intentarlo.", 429);
       const { error: attemptError } = await admin.from("customer_signup_attempts").insert({ ip_hash: ipHash });
       if (attemptError) throw attemptError;
+
       const [{ data: phoneMatch, error: phoneError }, { data: nickMatch, error: nickError }] = await Promise.all([
         admin.from("customers").select("id").eq("phone", phone).limit(1).maybeSingle(),
         admin.from("customers").select("id").ilike("nickname", nickname).limit(1).maybeSingle(),
@@ -120,6 +121,7 @@ Deno.serve(async (req: Request) => {
       if (nickError) throw nickError;
       if (phoneMatch) return fail("Ese número ya está registrado. Si es tu cuenta, solicita ayuda en Caja.", 409);
       if (nickMatch) return fail("Ese nickname ya está ocupado. Elige otro.", 409);
+
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         phone, password, phone_confirm: true,
         user_metadata: { full_name: name, nickname },
@@ -131,6 +133,7 @@ Deno.serve(async (req: Request) => {
         }
         throw createError ?? new Error("No se pudo crear la cuenta.");
       }
+
       const customerId = created.user.id;
       const { error: customerError } = await admin.from("customers").insert({
         id: customerId, name, nickname, phone, email: null, code: newCode(),
@@ -151,7 +154,6 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
-    }
     if (isCustomerRoute && !user) return fail("Inicia sesión para continuar.", 401);
     if (isCustomerRoute && user) {
       const linkedCustomer = await customerIdForUser(user.id);
@@ -283,7 +285,7 @@ Deno.serve(async (req: Request) => {
       const q = (url.searchParams.get("q") ?? "").trim();
       if (q.length < 2) return json([]);
       const escaped = q.replace(/[%,().*]/g, " ");
-      const { data, error } = await admin.from("customers").select("id,name,email,code")
+      const { data, error } = await admin.from("customers").select("id,name,email,nickname,phone,code")
         .or("code.ilike." + escaped + ",name.ilike.%" + escaped + "%,email.ilike.%" + escaped + "%").limit(20);
       if (error) throw error;
       const ids = (data ?? []).map((row: any) => row.id);
@@ -299,7 +301,7 @@ Deno.serve(async (req: Request) => {
 
     if (path === "/app-api/customers/recent" && method === "GET") {
       if (!isAdmin(staff)) return noAccess();
-      const { data, error } = await admin.from("customers").select("id,name,email,code,created_at").order("created_at", { ascending: false }).limit(200);
+      const { data, error } = await admin.from("customers").select("id,name,email,nickname,phone,code,created_at").order("created_at", { ascending: false }).limit(200);
       if (error) throw error;
       const ids = (data ?? []).map((row: any) => row.id);
       const { data: summaries, error: summaryError } = ids.length
@@ -315,7 +317,7 @@ Deno.serve(async (req: Request) => {
       if (!staff) return noAccess();
       const id = decodeURIComponent(customerMatch[1]);
       const [{ data: customer, error }, { data: events, error: eventError }, { data: rewards, error: rewardError }, { data: balance, error: balanceError }] = await Promise.all([
-        admin.from("customers").select("id,name,email,code").eq("id", id).maybeSingle(),
+        admin.from("customers").select("id,name,email,nickname,phone,code").eq("id", id).maybeSingle(),
         admin.from("stamp_events").select("id,kind,amount,reward_name,created_at").eq("customer_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(10),
         admin.from("rewards").select("id,name,description,stamps_cost,image_key").eq("active", true).order("stamps_cost").order("id"),
         admin.rpc("kei_customer_balance", { p_customer_id: id }),
@@ -328,9 +330,10 @@ Deno.serve(async (req: Request) => {
       return json({ customer, balance: balance ?? 0, events: events ?? [], rewards: rewards ?? [] });
     }
 
-    if (customerMatch && method === "POST" && customerMatch[1] && url.pathname.endsWith("/recover")) {
+    const recoverMatch = path.match(/^\/app-api\/customers\/([^/]+)\/recover$/);
+    if (recoverMatch && method === "POST") {
       if (!isAdmin(staff)) return noAccess();
-      const id = decodeURIComponent(customerMatch[1]);
+      const id = decodeURIComponent(recoverMatch[1]);
       const { data: customer, error: customerError } = await admin.from("customers")
         .select("id,name,phone").eq("id", id).maybeSingle();
       if (customerError) throw customerError;
