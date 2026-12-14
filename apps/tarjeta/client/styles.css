@@ -4,21 +4,34 @@
 @tailwind utilities;
 
 html,body,#root{min-height:100%;margin:0}
-html,body{background-color:#080808}
+html,body{background:#080808}
 body{
+  position:relative;
+  isolation:isolate;
   color:#fff4d2;
   font-family:"Century Gothic",CenturyGothic,AppleGothic,Arial,sans-serif;
+  background:#080808!important;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
   background-image:url("/keiken-wave.svg");
   background-repeat:repeat;
-  background-size:260px 146px;
-  background-position:top left;
-  background-attachment:fixed;
+  background-position:center top;
+  background-size:420px 280px;
+  opacity:1;
 }
-/* El wrapper de React tenía bg-background opaco y tapaba el patrón del body. */
+#root{
+  position:relative;
+  z-index:1;
+  background:transparent!important;
+}
 #root > .min-h-dvh.bg-background{
   background-color:transparent!important;
 }
 button,input,textarea,select{font:inherit}
-/* Reglas después de Tailwind para que las familias tipográficas no sean sobrescritas. */
 .font-serif{font-family:"Gasoek One","Arial Black",sans-serif!important;font-weight:400;letter-spacing:.015em}
 .font-sans{font-family:"Century Gothic",CenturyGothic,AppleGothic,Arial,sans-serif!important}
