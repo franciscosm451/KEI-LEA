@@ -14,10 +14,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ProfileMenu } from "../components/ProfileMenu";
 import { toast } from "../components/Toast";
 
-type Hit = { id: string; name: string; email: string | null; code: string; balance: number };
+type Hit = { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; balance: number };
 type Reward = { id: string; name: string; description: string | null; stamps_cost: number; active: boolean; image_key: string | null };
 type EventRow = { id: string; kind: "stamp" | "redeem" | "visit"; amount: number; reward_name: string | null; created_at: string };
-type Detail = { customer: { id: string; name: string; email: string | null; code: string }; balance: number; events: EventRow[]; rewards: Reward[] };
+type Detail = { customer: { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string }; balance: number; events: EventRow[]; rewards: Reward[] };
 type StaffRow = { email: string; name: string | null; role: "admin" | "staff"; joined: boolean };
 type Tab = "stamps" | "customers" | "rewards" | "team";
 
@@ -84,6 +84,7 @@ function CustomerPanel({ id, onBack, adminMode = false }: { id: string; onBack: 
 	const qc = useQueryClient();
 	const [busy, setBusy] = useState(false);
 	const [editing, setEditing] = useState(false);
+	const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
 	const { data, isLoading } = useQuery<Detail>({ queryKey: ["customer", id], queryFn: () => apiFetch(`/app-api/customers/${id}`).then((r) => r.json()) });
 
 	async function run(fn: () => Promise<unknown>, ok: string) {
@@ -92,6 +93,21 @@ function CustomerPanel({ id, onBack, adminMode = false }: { id: string; onBack: 
 			await fn();
 			await qc.invalidateQueries();
 			toast.success(ok);
+		} catch (e: any) {
+			toast.error(e.message);
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	async function generateTemporaryPassword() {
+		if (!window.confirm("¿Confirmas que verificaste la identidad del cliente y quieres generar una contraseña temporal nueva? La contraseña anterior dejará de funcionar.")) return;
+		setBusy(true);
+		setTemporaryPassword(null);
+		try {
+			const result = await api("/app-api/customers/" + id + "/recover", "POST") as { temporaryPassword: string };
+			setTemporaryPassword(result.temporaryPassword);
+			toast.success("Contraseña temporal generada. Compártela directamente con el cliente.");
 		} catch (e: any) {
 			toast.error(e.message);
 		} finally {
@@ -110,16 +126,20 @@ function CustomerPanel({ id, onBack, adminMode = false }: { id: string; onBack: 
 				<>
 
 					<section className="mt-3 rounded-2xl border border-border bg-surface p-5">
-						{adminMode && <div className="mb-4 flex justify-end"><Button variant="tertiary" disabled={busy} onClick={() => setEditing((v) => !v)}><Pencil className="size-4" /> {editing ? "Cancelar edición" : "Editar ficha"}</Button></div>}
+						{adminMode && <div className="mb-4 flex flex-wrap justify-end gap-2"><Button variant="tertiary" disabled={busy} onClick={() => setEditing((v) => !v)}><Pencil className="size-4" /> {editing ? "Cancelar edición" : "Editar ficha"}</Button><Button variant="secondary" disabled={busy} onClick={generateTemporaryPassword}>Ayudar a recuperar acceso</Button></div>}
+						{temporaryPassword && <div className="mb-4 rounded-xl border border-accent-edge bg-inset p-3"><p className="text-xs font-semibold">Contraseña temporal (se muestra una sola vez)</p><p className="mt-2 break-all font-mono text-lg tracking-wider">{temporaryPassword}</p><Button className="mt-2" variant="tertiary" onClick={() => { void navigator.clipboard.writeText(temporaryPassword); toast.success("Contraseña copiada"); }}>Copiar contraseña</Button><p className="mt-2 text-xs text-secondary">Entrégala directamente al cliente. La app le exigirá crear una contraseña nueva al iniciar sesión.</p></div>}
 						{editing && adminMode && (
 							<form className="mb-5 space-y-3" onSubmit={async (e) => {
 								e.preventDefault();
 								const values = new FormData(e.currentTarget);
-								await run(() => api("/app-api/customers/" + id, "PUT", { name: String(values.get("name") ?? ""), email: String(values.get("email") ?? "") }), "Ficha actualizada");
+								await run(() => api("/app-api/customers/" + id, "PUT", { name: String(values.get("name") ?? ""), email: String(values.get("email") ?? ""), nickname: String(values.get("nickname") ?? ""), phone: String(values.get("phone") ?? "") }), "Ficha actualizada");
 								setEditing(false);
 							}}>
-								<div><Label htmlFor="customer-name">Nombre</Label><Input id="customer-name" name="name" className="mt-1" defaultValue={data.customer.name} required maxLength={120} /></div>
-								<div><Label htmlFor="customer-email">Correo electrónico</Label><Input id="customer-email" name="email" type="email" className="mt-1" defaultValue={data.customer.email ?? ""} maxLength={254} /></div>
+								<div><Label htmlFor="customer-name">Nombre completo</Label><Input id="customer-name" name="name" className="mt-1" defaultValue={data.customer.name} required maxLength={120} /></div>
+								<div><Label htmlFor="customer-nickname">Nickname</Label><Input id="customer-nickname" name="nickname" className="mt-1" defaultValue={data.customer.nickname ?? ""} maxLength={24} /></div>
+								<div><Label htmlFor="customer-phone">Celular</Label><Input id="customer-phone" name="phone" className="mt-1" defaultValue={data.customer.phone ?? ""} placeholder="10 dígitos" /></div>
+								<p className="text-xs text-secondary">Confirma que el número pertenece al cliente antes de guardarlo. Se vinculará como acceso a su tarjeta.</p>
+								<div><Label htmlFor="customer-email">Correo anterior (opcional)</Label><Input id="customer-email" name="email" type="email" className="mt-1" defaultValue={data.customer.email ?? ""} maxLength={254} /></div>
 								<Button type="submit" isLoading={busy}>Guardar cambios</Button>
 							</form>
 						)}
@@ -128,6 +148,7 @@ function CustomerPanel({ id, onBack, adminMode = false }: { id: string; onBack: 
 							<div className="min-w-0">
 								<h2 className="truncate font-serif text-xl">{data.customer.name}</h2>
 								<p className="mt-0.5 font-mono text-sm tracking-widest text-secondary">{data.customer.code}</p>
+								<p className="mt-1 text-xs text-secondary">{data.customer.nickname ? "@" + data.customer.nickname : "Sin nickname"}{data.customer.phone ? " · " + data.customer.phone : " · Sin celular"}{data.customer.email ? " · " + data.customer.email : ""}</p>
 							</div>
 							<div className="text-right">
 								<p className="font-serif text-4xl leading-none tabular-nums">{data.balance}</p>
@@ -210,7 +231,7 @@ function Find() {
 		<div className="space-y-5">
 			<VisitQR />
 			<div>
-				<Label htmlFor="q">Código, nombre o correo del cliente</Label>
+				<Label htmlFor="q">Código, nombre, nickname o celular del cliente</Label>
 				<Input id="q" className="mt-2" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej. K7M2QX" />
 				<div className="mt-4">
 					{term.length < 2 ? (
@@ -228,7 +249,7 @@ function Find() {
 											<p className="truncate text-sm font-medium">{h.name}</p>
 											<p className="truncate text-xs text-secondary">
 												<span className="font-mono tracking-widest">{h.code}</span>
-												{h.email ? ` · ${h.email}` : ""}
+												{h.nickname ? ` · @${h.nickname}` : ""}{h.phone ? ` · ${h.phone}` : h.email ? ` · ${h.email}` : ""}}
 											</p>
 										</div>
 										<span className="text-sm tabular-nums text-secondary">{sellos(h.balance)}</span>
@@ -245,7 +266,7 @@ function Find() {
 
 // ---------- Clientes registrados (administración) ----------
 
-type Recent = { id: string; name: string; email: string | null; code: string; created_at: string; balance: number; last_visit: string | null };
+type Recent = { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; created_at: string; balance: number; last_visit: string | null };
 
 function CustomersAdmin() {
 	const [picked, setPicked] = useState<string | null>(null);
@@ -268,7 +289,7 @@ function CustomersAdmin() {
 						<li key={c.id} className="flex items-center gap-3 px-4 py-3">
 							<button type="button" onClick={() => setPicked(c.id)} className="min-w-0 flex-1 text-left hover:opacity-75">
 								<p className="truncate text-sm font-medium">{c.name}</p>
-								<p className="truncate text-xs text-secondary">{c.email ?? "sin correo"} · <span className="font-mono tracking-widest">{c.code}</span></p>
+								<p className="truncate text-xs text-secondary">{c.nickname ? "@" + c.nickname : "sin nickname"} · {c.phone ?? c.email ?? "sin celular"} · <span className="font-mono tracking-widest">{c.code}</span></p>
 								<p className="text-xs text-tertiary">Registrado {new Date(c.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}{c.last_visit ? ` · última visita ${hora(c.last_visit)}` : " · sin visitas"}</p>
 							</button>
 							<span className="text-sm tabular-nums text-secondary">{sellos(c.balance)}</span>
