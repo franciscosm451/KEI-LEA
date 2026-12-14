@@ -2,16 +2,17 @@ import React,{useEffect,useRef,useState} from "react";
 import { apiFetch } from "../../../shared/api";
 import { PrivateImage } from "../../../shared/PrivateImage";
 import { useQueryClient } from "@tanstack/react-query";
-import { getCurrentUser,onAuthChange,sendPasswordRecovery,setNewPassword,signInWithEmail,signOut,signUpWithEmail } from "../../../shared/auth-client";
+import { getCurrentUser,getAccountStatus,onAuthChange,setNewPassword,signInWithPhone,signOut,registerWithPhone } from "../../../shared/auth-client";
 import type { User } from "@supabase/supabase-js";
 
 export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar";avatarKey?:string|null}){
  const qc=useQueryClient();
  const [user,setUser]=useState<User|null>(null);
  const [open,setOpen]=useState(false);
- const [mode,setMode]=useState<"login"|"signup"|"recover"|"password">("login");
- const [email,setEmail]=useState("");
+ const [mode,setMode]=useState<"login"|"signup"|"password">("login");
+ const [phone,setPhone]=useState("");
  const [fullName,setFullName]=useState("");
+ const [nickname,setNickname]=useState("");
  const [password,setPassword]=useState("");
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
@@ -26,35 +27,41 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
  const dragRef=useRef<{x:number;y:number;offsetX:number;offsetY:number}|null>(null);
  useEffect(()=>{
   let active=true;
-  getCurrentUser().then(u=>{if(active)setUser(u)}).catch(()=>{});
-  const unsubscribe=onAuthChange((event,session)=>{
+  const inspect=async(u:User|null)=>{
    if(!active)return;
-   setUser(session?.user??null);
-   if(event==="PASSWORD_RECOVERY"){setMode("password");setOpen(true)}
-  });
-  if(window.location.hash.includes("type=recovery")){setMode("password");setOpen(true)}
+   setUser(u);
+   if(u){
+    try{
+     const status=await getAccountStatus();
+     if(active&&status.passwordResetRequired){setMode("password");setOpen(true);setMessage("Caja te proporcionó una contraseña temporal. Crea una nueva para continuar.");}
+    }catch{}
+   }
+  };
+  getCurrentUser().then(inspect).catch(()=>{});
+  const unsubscribe=onAuthChange((_event,session)=>{void inspect(session?.user??null)});
   return()=>{active=false;unsubscribe()};
  },[]);
  async function submit(e:React.FormEvent){
   e.preventDefault();setBusy(true);setError("");setMessage("");
   try{
    if(mode==="login"){
-    await signInWithEmail(email,password);
-    setUser(await getCurrentUser());await qc.invalidateQueries();setOpen(false);setPassword("");
-   }else if(mode==="signup"){
-    const data=await signUpWithEmail(email,password,fullName);
-    if(data.session){
-     setUser(data.user);await qc.invalidateQueries();setOpen(false);
+    await signInWithPhone(phone,password);
+    const current=await getCurrentUser();
+    setUser(current);
+    const status=await getAccountStatus();
+    if(status.passwordResetRequired){
+     setMode("password");
+     setMessage("Caja te proporcionó una contraseña temporal. Crea una nueva para continuar.");
     }else{
-     setMessage("Tu cuenta se creó. Revisa tu correo para confirmar la dirección y después inicia sesión.");
+     await qc.invalidateQueries();setOpen(false);setPassword("");
     }
-   }else if(mode==="recover"){
-    await sendPasswordRecovery(email);
-    setMessage("Te enviamos un enlace para restablecer tu contraseña. Revisa tu correo.");
+   }else if(mode==="signup"){
+    await registerWithPhone(phone,password,fullName,nickname);
+    setUser(await getCurrentUser());await qc.invalidateQueries();setOpen(false);setPassword("");
    }else{
     await setNewPassword(password);
     setUser(await getCurrentUser());await qc.invalidateQueries();setOpen(false);setMode("login");setPassword("");
-    window.history.replaceState({},document.title,window.location.pathname);
+    setMessage("");
    }
   }catch(err){setError(err instanceof Error?err.message:"No se pudo completar la operación.")}
   finally{setBusy(false)}
@@ -102,12 +109,12 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
   finally{setBusy(false);}
  }
 
- const label=user?.email?.[0]?.toUpperCase()??"↗";
+ const label=(user?.phone?.[0]??user?.email?.[0]??"↗").toUpperCase();
  return <div className="relative">
-  <button type="button" aria-label={user?.email??"Iniciar sesión"} onClick={()=>{setError("");setMessage("");setOpen(v=>!v)}} className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-surface text-base font-semibold text-primary shadow-md">{user&&avatarKey?<PrivateImage imageKey={avatarKey} alt="Foto de perfil" className="size-full object-cover"/>:label}</button>
+  <button type="button" aria-label={user?.phone??user?.email??"Iniciar sesión"} onClick={()=>{setError("");setMessage("");setOpen(v=>!v)}} className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-surface text-base font-semibold text-primary shadow-md">{user&&avatarKey?<PrivateImage imageKey={avatarKey} alt="Foto de perfil" className="size-full object-cover"/>:label}</button>
   {open&&<div className="absolute right-0 z-50 mt-2 w-[min(88vw,20rem)] rounded-2xl border border-border bg-surface p-4 text-left text-primary shadow-xl">
    <div className="mb-3 flex items-center justify-between"><strong className="text-sm">{user?"Tu cuenta":"Mi cuenta"}</strong><button type="button" onClick={()=>setOpen(false)} className="text-secondary">✕</button></div>
-   {user?<><p className="mb-3 break-all text-sm text-secondary">{user.email}</p>
+   {user?<><p className="mb-3 break-all text-sm text-secondary">{user.phone??user.email}</p>
     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={uploadAvatar}/>
     <div className="mb-3 flex gap-2">
      <button type="button" onClick={()=>fileRef.current?.click()} disabled={busy} className="flex-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{avatarKey?"Cambiar foto":"Subir foto"}</button>
@@ -126,13 +133,17 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
     {error&&<p role="alert" className="mb-2 text-xs text-red-700">{error}</p>}{message&&<p className="mb-2 text-xs text-emerald-700">{message}</p>}
     <button type="button" onClick={logout} disabled={busy} className="w-full rounded-xl border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">{busy?"Cerrando…":"Cerrar sesión"}</button></>
    :<form onSubmit={submit} className="space-y-3">
-    <p className="text-xs text-secondary">{mode==="login"?"Inicia sesión con tu correo.":mode==="signup"?"Crea tu cuenta nueva de KEIKEN.":mode==="recover"?"Te enviaremos un enlace para restablecer tu contraseña.":"Crea tu nueva contraseña."}</p>
-    {mode==="signup"&&<label className="block text-xs font-medium text-secondary">Nombre completo<input type="text" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-[#242424] px-3 py-2.5 text-sm text-white caret-white placeholder:text-white/50 focus:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/20"/></label>}
-    {mode!=="password"&&<label className="block text-xs font-medium text-secondary">Correo<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
-    {mode!=="recover"&&<label className="block text-xs font-medium text-secondary">{mode==="password"?"Nueva contraseña":"Contraseña"}<input type="password" required minLength={8} autoComplete={mode==="login"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
+    <p className="text-xs text-secondary">{mode==="login"?"Inicia sesión con tu celular y contraseña.":mode==="signup"?"Crea tu cuenta de KEIKEN con tus datos.":"Caja te proporcionó una contraseña temporal. Crea una nueva contraseña para continuar."}</p>
+    {mode==="signup"&&<>
+     <label className="block text-xs font-medium text-secondary">Nombre completo<input type="text" required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} maxLength={120} className="mt-1 w-full rounded-xl border border-border bg-[#242424] px-3 py-2.5 text-sm text-white caret-white placeholder:text-white/50 focus:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/20"/></label>
+     <label className="block text-xs font-medium text-secondary">Nickname personalizado<input type="text" required autoComplete="nickname" value={nickname} onChange={e=>setNickname(e.target.value)} minLength={3} maxLength={24} pattern="[A-Za-z0-9_\\-]+" placeholder="Ej. KadoFan_24" className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>
+    </>}
+    {mode!=="password"&&<label className="block text-xs font-medium text-secondary">Número de celular<input type="tel" required autoComplete="tel" inputMode="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="10 dígitos" className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>}
+    <label className="block text-xs font-medium text-secondary">{mode==="password"?"Nueva contraseña":"Contraseña"}<input type="password" required minLength={8} maxLength={72} autoComplete={mode==="login"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-primary"/></label>
+    {mode==="signup"&&<p className="text-[11px] leading-relaxed text-secondary">No enviaremos SMS ni correo. Tu número no se verifica automáticamente; si pierdes el acceso, el personal podrá ayudarte en Caja después de comprobar tu identidad.</p>}
     {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}{message&&<p className="text-xs text-emerald-700">{message}</p>}
-    <button disabled={busy} className="w-full rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?"Procesando…":mode==="login"?"Iniciar sesión":mode==="signup"?"Crear cuenta":mode==="recover"?"Enviar enlace":"Guardar contraseña"}</button>
-    {mode==="login"?<><button type="button" onClick={()=>{setMode("signup");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Crear una cuenta nueva</button><button type="button" onClick={()=>{setMode("recover");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Olvidé mi contraseña</button></>:mode==="signup"?<button type="button" onClick={()=>{setMode("login");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Ya tengo una cuenta</button>:mode==="recover"?<button type="button" onClick={()=>setMode("login")} className="w-full text-xs text-secondary underline">Volver a iniciar sesión</button>:null}
+    <button disabled={busy} className="w-full rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?"Procesando…":mode==="login"?"Iniciar sesión":mode==="signup"?"Crear cuenta":"Guardar contraseña"}</button>
+    {mode==="login"?<><button type="button" onClick={()=>{setMode("signup");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Crear una cuenta nueva</button><p className="text-center text-xs text-secondary">¿Olvidaste tu contraseña? Acude a KEIKEN Kado para recibir ayuda en Caja.</p></>:mode==="signup"?<button type="button" onClick={()=>{setMode("login");setError("");setMessage("")}} className="w-full text-xs text-secondary underline">Ya tengo una cuenta</button>:null}
    </form>}
   </div>}
  </div>;
