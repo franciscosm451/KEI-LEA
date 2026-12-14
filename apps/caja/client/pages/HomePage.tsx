@@ -107,6 +107,7 @@ function CustomerPanel({ id, onBack, adminMode = false }: { id: string; onBack: 
 		try {
 			const result = await api("/app-api/customers/" + id + "/recover", "POST") as { temporaryPassword: string };
 			setTemporaryPassword(result.temporaryPassword);
+			await qc.invalidateQueries({ queryKey: ["customer", id] });
 			toast.success("Contraseña temporal generada. Compártela directamente con el cliente.");
 		} catch (e: any) {
 			toast.error(e.message);
