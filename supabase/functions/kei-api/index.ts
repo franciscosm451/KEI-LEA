@@ -183,13 +183,19 @@ Deno.serve(async (req: Request) => {
       const password = String(body.password ?? "");
       if (password.length < 8 || password.length > 72) return fail("La contraseña debe tener entre 8 y 72 caracteres.");
       const { data: security, error: securityError } = await admin.from("customers")
-        .select("password_reset_required").eq("id", customerId).maybeSingle();
+        .select("password_reset_required,temporary_password_fingerprint").eq("id", customerId).maybeSingle();
       if (securityError) throw securityError;
       if (!security?.password_reset_required) return fail("No hay una recuperación pendiente para esta cuenta.", 409);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(password));
+      const fingerprint = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join("");
+      if (security.temporary_password_fingerprint && fingerprint === security.temporary_password_fingerprint) {
+        return fail("Elige una contraseña diferente a la temporal que te dieron en Caja.");
+      }
       const { error: passwordError } = await admin.auth.admin.updateUserById(user.id, { password });
       if (passwordError) return fail(passwordError.message || "No se pudo actualizar la contraseña.");
-      const { error: updateError } = await admin.from("customers").update({ password_reset_required: false })
-        .eq("id", customerId);
+      const { error: updateError } = await admin.from("customers").update({
+        password_reset_required: false, temporary_password_fingerprint: null,
+      }).eq("id", customerId);
       if (updateError) throw updateError;
       return json({ ok: true });
     }
@@ -365,9 +371,11 @@ Deno.serve(async (req: Request) => {
         password: temporaryPassword,
       });
       if (passwordError) throw passwordError;
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(temporaryPassword));
+      const fingerprint = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join("");
       const { error: updateError } = await admin.from("customers").update({
-        password_reset_required: true, last_password_reset_at: new Date().toISOString(),
-        last_password_reset_by: user.id,
+        password_reset_required: true, temporary_password_fingerprint: fingerprint,
+        last_password_reset_at: new Date().toISOString(), last_password_reset_by: user.id,
       }).eq("id", id);
       if (updateError) throw updateError;
       return json({ ok: true, temporaryPassword, customerName: customer.name });
