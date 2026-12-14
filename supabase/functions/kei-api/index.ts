@@ -382,8 +382,12 @@ Deno.serve(async (req: Request) => {
         .select("supabase_user_id").eq("customer_id", id).maybeSingle();
       if (linkError) throw linkError;
       if (link?.supabase_user_id && phone) {
+        const { data: authRecord, error: authReadError } = await admin.auth.admin.getUserById(link.supabase_user_id);
+        if (authReadError) throw authReadError;
+        const currentMetadata = authRecord.user?.user_metadata ?? {};
         const { error: authUpdateError } = await admin.auth.admin.updateUserById(link.supabase_user_id, {
-          phone, phone_confirm: true, user_metadata: { full_name: name, nickname },
+          phone, phone_confirm: true,
+          user_metadata: { ...currentMetadata, full_name: name, nickname },
         });
         if (authUpdateError) {
           if (String(authUpdateError.message).toLowerCase().includes("already")) return fail("Ese celular ya está vinculado a otra cuenta.", 409);
