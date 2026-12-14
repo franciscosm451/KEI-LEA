@@ -133,6 +133,11 @@ app.get("/app-api/files/:key", async (c) => {
 
 
 const WEB_ROOTS = [
+  // Vite builds the customer app into apps/tarjeta/client/public.
+  // Include both monorepo-root and Vercel-root working-directory layouts.
+  resolve(process.cwd(), "client/public"),
+  resolve(process.cwd(), "apps/tarjeta/client/public"),
+  resolve(new URL(".", import.meta.url).pathname, "client/public"),
   resolve(process.cwd(), "public"),
   resolve(process.cwd(), "apps/tarjeta/public"),
   resolve(new URL(".", import.meta.url).pathname, "public"),
