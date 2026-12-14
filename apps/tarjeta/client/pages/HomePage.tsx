@@ -9,7 +9,7 @@ import { toast } from "../components/Toast";
 
 type Reward = { id: string; name: string; description: string | null; stamps_cost: number; image_key: string | null };
 type EventRow = { id: string; kind: "stamp" | "redeem" | "visit"; amount: number; reward_name: string | null; created_at: string };
-type Card = { customer: { id: string; name: string; code: string; avatar_key: string | null } | null; balance: number; rewards: Reward[]; events: EventRow[] };
+type Card = { customer: { id: string; name: string; nickname?: string | null; phone?: string | null; code: string; avatar_key: string | null } | null; balance: number; rewards: Reward[]; events: EventRow[] };
 
 async function loadCard(): Promise<Card> {
 	return apiFetch("/app-api/card").then((r) => r.json());
