@@ -17,7 +17,7 @@ import { toast } from "../components/Toast";
 type Hit = { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; balance: number };
 type Reward = { id: string; name: string; description: string | null; stamps_cost: number; active: boolean; image_key: string | null };
 type EventRow = { id: string; kind: "stamp" | "redeem" | "visit"; amount: number; reward_name: string | null; created_at: string };
-type Detail = { customer: { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string }; balance: number; events: EventRow[]; rewards: Reward[] };
+type Detail = { customer: { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; password_reset_required: boolean; last_password_reset_at: string | null }; balance: number; events: EventRow[]; rewards: Reward[] };
 type StaffRow = { email: string; name: string | null; role: "admin" | "staff"; joined: boolean };
 type Tab = "stamps" | "customers" | "rewards" | "team";
 
@@ -144,6 +144,8 @@ function CustomerPanel({ id, onBack, adminMode = false }: { id: string; onBack: 
 							</form>
 						)}
 
+						{adminMode && data.customer.password_reset_required && <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Recuperación pendiente: el cliente debe cambiar su contraseña temporal al iniciar sesión.</p>}
+						{adminMode && data.customer.last_password_reset_at && <p className="mb-3 text-xs text-secondary">Última recuperación: {hora(data.customer.last_password_reset_at)}</p>}
 						<div className="flex items-start justify-between gap-3">
 							<div className="min-w-0">
 								<h2 className="truncate font-serif text-xl">{data.customer.name}</h2>
