@@ -31,11 +31,12 @@ body, button, input, textarea, select { font-family: var(--font-ui); }
 html, body { background:#080808; }
 body {
  color:#fff4d2;
- background-image:
-   radial-gradient(ellipse at 50% 0%, transparent 0 18px, #262626 19px 21px, transparent 22px 28px, #262626 29px 31px, transparent 32px),
-   radial-gradient(ellipse at 0% 50%, transparent 0 18px, #262626 19px 21px, transparent 22px 28px, #262626 29px 31px, transparent 32px);
- background-size:42px 42px;
+ background-color:#080808;
+ background-image:url('/keiken-wave.svg');
+ background-repeat:repeat;
+ background-size:260px 146px;
 }
+
 .bg-surface, .bg-raised, .bg-sheet { color:#17120f; }
 .bg-inset { color:#17120f; }
 .border-border, .border-border-weak, .border-border-strong { border-color:#d6c397; }
