@@ -63,3 +63,30 @@ body {
 .keiken-admin-shell { color:#fff4d2; }
 [role="tablist"] { background:#171717!important; border-color:#39332d!important; }
 [role="tab"][aria-selected="true"] { background:#ed262e!important; color:#fff!important; }
+
+/* Contraste por superficie: negro = texto claro; crema = texto oscuro. */
+.text-primary { color: #fff4d2; }
+.text-secondary { color: #fff0c9; }
+.text-tertiary { color: #e0d2b2; }
+.bg-surface, .bg-raised, .bg-sheet, .bg-inset {
+  color: #17120f;
+}
+.bg-surface .text-primary, .bg-raised .text-primary, .bg-sheet .text-primary,
+.bg-inset .text-primary { color: #17120f; }
+.bg-surface .text-secondary, .bg-raised .text-secondary, .bg-sheet .text-secondary,
+.bg-inset .text-secondary { color: #51483d; }
+.bg-surface .text-tertiary, .bg-raised .text-tertiary, .bg-sheet .text-tertiary,
+.bg-inset .text-tertiary { color: #85745f; }
+/* Las secciones Premios/Movimientos están sobre el fondo negro, no sobre una tarjeta. */
+.keiken-section > h2 { color: #fff4d2 !important; }
+/* Texto dentro de los paneles crema de esas secciones. */
+.keiken-section > p, .keiken-section > ul { color: #17120f; }
+.keiken-section > p .text-secondary, .keiken-section > ul .text-secondary { color: #51483d; }
+/* Los inputs oscuros conservan texto claro incluso dentro de un modal crema. */
+input.bg-background, textarea.bg-background, select.bg-background,
+.bg-surface input.bg-background, .bg-surface textarea.bg-background,
+.bg-surface select.bg-background {
+  color: #fff4d2 !important;
+  caret-color: #fff4d2;
+}
+input.bg-background::placeholder, textarea.bg-background::placeholder { color: #d2c7ad; opacity: 1; }
