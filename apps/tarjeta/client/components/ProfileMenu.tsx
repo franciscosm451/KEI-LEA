@@ -49,7 +49,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
      setMessage("Tu cuenta se creó. Revisa tu correo para confirmar la dirección y después inicia sesión.");
     }
    }else if(mode==="recover"){
-    await sendPasswordRecovery(email,window.location.origin);
+    await sendPasswordRecovery(email);
     setMessage("Te enviamos un enlace para restablecer tu contraseña. Revisa tu correo.");
    }else{
     await setNewPassword(password);
