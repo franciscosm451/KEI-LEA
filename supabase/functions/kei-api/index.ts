@@ -87,7 +87,7 @@ Deno.serve(async (req: Request) => {
   try {
     const user = await currentUser(req);
     const staff = await getStaff(user);
-    const isCustomerRoute = path === "/app-api/card" || path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
+    const isCustomerRoute = path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
     if (path === "/app-api/register" && method === "POST") {
       const b = await bodyJson(req);
       const name = String(b.name ?? "").trim();
@@ -192,6 +192,12 @@ Deno.serve(async (req: Request) => {
     if (path === "/app-api/card" && method === "GET") {
       if (!user) return json({ customer: null, balance: 0, rewards: [], events: [] });
       const customerId = await customerIdForUser(user.id);
+      if (customerId) {
+        const { data: security, error: securityError } = await admin.from("customers")
+          .select("password_reset_required").eq("id", customerId).maybeSingle();
+        if (securityError) throw securityError;
+        if (security?.password_reset_required) return fail("Por seguridad, primero debes cambiar tu contraseña temporal.", 428);
+      }
       const { data: rewards, error: rewardsError } = await admin.from("rewards")
         .select("id,name,description,stamps_cost,image_key").eq("active", true).order("stamps_cost").order("id");
       if (rewardsError) throw rewardsError;
