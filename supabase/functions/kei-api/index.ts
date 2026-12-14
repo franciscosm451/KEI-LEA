@@ -323,7 +323,7 @@ Deno.serve(async (req: Request) => {
       if (!staff) return noAccess();
       const id = decodeURIComponent(customerMatch[1]);
       const [{ data: customer, error }, { data: events, error: eventError }, { data: rewards, error: rewardError }, { data: balance, error: balanceError }] = await Promise.all([
-        admin.from("customers").select("id,name,email,nickname,phone,code").eq("id", id).maybeSingle(),
+        admin.from("customers").select("id,name,email,nickname,phone,code,password_reset_required,last_password_reset_at").eq("id", id).maybeSingle(),
         admin.from("stamp_events").select("id,kind,amount,reward_name,created_at").eq("customer_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(10),
         admin.from("rewards").select("id,name,description,stamps_cost,image_key").eq("active", true).order("stamps_cost").order("id"),
         admin.rpc("kei_customer_balance", { p_customer_id: id }),
