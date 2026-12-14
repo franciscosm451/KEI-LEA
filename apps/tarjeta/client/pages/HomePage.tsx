@@ -149,7 +149,7 @@ export default function HomePage() {
 	const milestones = new Set(rewards.map((r) => r.stamps_cost));
 	const next = rewards.find((r) => r.stamps_cost > balance);
 	const ready = rewards.filter((r) => r.stamps_cost <= balance);
-	const firstName = card?.customer?.name.split(" ")[0];
+	const firstName = card?.customer?.nickname || card?.customer?.name.split(" ")[0];
   const earnedMarks = [...(card?.events ?? [])]
     .filter((event) => (event.kind === "stamp" || event.kind === "visit") && event.amount > 0)
     .reverse()
