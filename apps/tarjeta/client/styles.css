@@ -18,11 +18,10 @@ body::before{
   inset:0;
   z-index:0;
   pointer-events:none;
-  background-image:url("/keiken-wave.svg");
-  background-repeat:repeat;
-  background-position:center top;
-  background-size:420px 280px;
-  opacity:1;
+  background-image:url("/fondo.png");
+  background-repeat:no-repeat;
+  background-position:center center;
+  background-size:cover;
 }
 #root{
   position:relative;
