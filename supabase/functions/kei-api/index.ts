@@ -102,7 +102,7 @@ Deno.serve(async (req: Request) => {
       if (!/^\+52\d{10}$/.test(phone)) return fail("Escribe un celular mexicano de 10 dígitos.");
       if (password.length < 8 || password.length > 72) return fail("La contraseña debe tener entre 8 y 72 caracteres.");
 
-      const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+      const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? ("unknown:" + phone);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
       const ipHash = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join("");
       const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
