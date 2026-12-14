@@ -116,7 +116,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
   <button type="button" aria-label={user?.phone??user?.email??"Iniciar sesión"} onClick={()=>{setError("");setMessage("");setOpen(v=>!v)}} className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-surface text-base font-semibold text-primary shadow-md">{user&&avatarKey?<PrivateImage imageKey={avatarKey} alt="Foto de perfil" className="size-full object-cover"/>:label}</button>
   {open&&<div className="absolute right-0 z-50 mt-2 w-[min(88vw,20rem)] rounded-2xl border border-border bg-surface p-4 text-left text-primary shadow-xl">
    <div className="mb-3 flex items-center justify-between"><strong className="text-sm">{user?"Tu cuenta":"Mi cuenta"}</strong><button type="button" onClick={()=>setOpen(false)} className="text-secondary">✕</button></div>
-   {user?<><p className="mb-3 break-all text-sm text-secondary">{user.phone??user.email}</p>
+   {user&&mode!=="password"?<><p className="mb-3 break-all text-sm text-secondary">{user.phone??user.email}</p>
     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={uploadAvatar}/>
     <div className="mb-3 flex gap-2">
      <button type="button" onClick={()=>fileRef.current?.click()} disabled={busy} className="flex-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{avatarKey?"Cambiar foto":"Subir foto"}</button>
