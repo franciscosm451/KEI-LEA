@@ -367,10 +367,6 @@ Deno.serve(async (req: Request) => {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
       const random = crypto.getRandomValues(new Uint8Array(20));
       const temporaryPassword = Array.from(random, b => chars[b % chars.length]).join("");
-      const { error: passwordError } = await admin.auth.admin.updateUserById(link.supabase_user_id, {
-        password: temporaryPassword,
-      });
-      if (passwordError) throw passwordError;
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(temporaryPassword));
       const fingerprint = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join("");
       const { error: updateError } = await admin.from("customers").update({
@@ -378,6 +374,15 @@ Deno.serve(async (req: Request) => {
         last_password_reset_at: new Date().toISOString(), last_password_reset_by: user.id,
       }).eq("id", id);
       if (updateError) throw updateError;
+      const { error: passwordError } = await admin.auth.admin.updateUserById(link.supabase_user_id, {
+        password: temporaryPassword,
+      });
+      if (passwordError) {
+        await admin.from("customers").update({
+          password_reset_required: false, temporary_password_fingerprint: null,
+        }).eq("id", id);
+        throw passwordError;
+      }
       return json({ ok: true, temporaryPassword, customerName: customer.name });
     }
 
