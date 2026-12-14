@@ -104,7 +104,7 @@ export function ProfileMenu({variant="avatar",avatarKey=null}:{variant?:"avatar"
 
  const label=user?.email?.[0]?.toUpperCase()??"↗";
  return <div className="relative">
-  <button type="button" aria-label={user?.email??"Iniciar sesión"} onClick={()=>{setError("");setMessage("");setOpen(v=>!v)}} className="flex size-10 items-center justify-center overflow-hidden rounded-full border border-border bg-surface text-sm font-semibold text-primary shadow-sm">{user&&avatarKey?<PrivateImage imageKey={avatarKey} alt="Foto de perfil" className="size-full object-cover"/>:label}</button>
+  <button type="button" aria-label={user?.email??"Iniciar sesión"} onClick={()=>{setError("");setMessage("");setOpen(v=>!v)}} className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-surface text-base font-semibold text-primary shadow-md">{user&&avatarKey?<PrivateImage imageKey={avatarKey} alt="Foto de perfil" className="size-full object-cover"/>:label}</button>
   {open&&<div className="absolute right-0 z-50 mt-2 w-[min(88vw,20rem)] rounded-2xl border border-border bg-surface p-4 text-left text-primary shadow-xl">
    <div className="mb-3 flex items-center justify-between"><strong className="text-sm">{user?"Tu cuenta":"Mi cuenta"}</strong><button type="button" onClick={()=>setOpen(false)} className="text-secondary">✕</button></div>
    {user?<><p className="mb-3 break-all text-sm text-secondary">{user.email}</p>
