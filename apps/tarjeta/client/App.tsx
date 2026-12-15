@@ -4,6 +4,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, ref
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster } from "./components/Toast";
 import HomePage from "./pages/HomePage";
+import WelcomePage from "./pages/WelcomePage";
 
 export default function App() {
 	return (
@@ -11,7 +12,8 @@ export default function App() {
 		<BrowserRouter>
 			<div className="min-h-dvh bg-background text-primary">
 				<Routes>
-					<Route path="/" element={<HomePage />} />
+					<Route path="/" element={<WelcomePage />} />
+					<Route path="/tarjeta" element={<HomePage />} />
 				</Routes>
 			</div>
 			<Toaster position="top-center" />
