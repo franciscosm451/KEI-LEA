@@ -13,13 +13,14 @@ import { Textarea } from "../components/Textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/Select";
 import { ProfileMenu } from "../components/ProfileMenu";
 import { toast } from "../components/Toast";
+import { OrdersAdmin, MenuAdmin } from "../components/OrdersAdmin";
 
 type Hit = { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; balance: number };
 type Reward = { id: string; name: string; description: string | null; stamps_cost: number; active: boolean; image_key: string | null };
 type EventRow = { id: string; kind: "stamp" | "redeem" | "visit"; amount: number; reward_name: string | null; created_at: string };
 type Detail = { customer: { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; password_reset_required: boolean; last_password_reset_at: string | null }; balance: number; events: EventRow[]; rewards: Reward[] };
 type StaffRow = { email: string; name: string | null; role: "admin" | "staff"; joined: boolean };
-type Tab = "stamps" | "customers" | "rewards" | "team";
+type Tab = "stamps" | "customers" | "rewards" | "team" | "orders" | "menu";
 
 const sellos = (n: number) => `${n} ${Math.abs(n) === 1 ? "sello" : "sellos"}`;
 const hora = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -558,6 +559,8 @@ export default function HomePage() {
 				["customers", "Clientes"],
 				["rewards", "Premios"],
 				["team", "Equipo"],
+				["orders", "Pedidos"],
+				["menu", "Menú"],
 			]
 		: [["stamps", "Sellos"]];
 
@@ -592,7 +595,7 @@ export default function HomePage() {
 						</div>
 					)}
 					<div className="mt-5">
-						{tab === "customers" && isAdmin ? <CustomersAdmin /> : tab === "rewards" && isAdmin ? <RewardsAdmin /> : tab === "team" && isAdmin ? <TeamAdmin /> : <Find />}
+						{tab === "customers" && isAdmin ? <CustomersAdmin /> : tab === "rewards" && isAdmin ? <RewardsAdmin /> : tab === "team" && isAdmin ? <TeamAdmin /> : tab === "orders" && isAdmin ? <OrdersAdmin /> : tab === "menu" && isAdmin ? <MenuAdmin /> : <Find />}
 					</div>
 				</>
 			)}
