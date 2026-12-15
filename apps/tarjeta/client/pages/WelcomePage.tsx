@@ -24,8 +24,8 @@ export default function WelcomePage() {
           <p className="mt-5 max-w-md text-base leading-7 text-[#fff0d1] [text-shadow:0_2px_5px_#000]">
             Disfruta KEIKEN, acumula sellos con tus visitas y desbloquea premios. Tu tarjeta de lealtad siempre estará contigo en el celular.
           </p>
-          <Link to="/tarjeta" className="mt-7 inline-flex w-full items-center justify-center gap-3 rounded-full bg-accent px-6 py-4 text-base font-semibold text-accent-fg shadow-md transition hover:opacity-90 sm:w-auto">
-            Obtener mi tarjeta <ArrowRight className="size-5" />
+          <Link to="/cuenta" className="mt-7 inline-flex w-full items-center justify-center gap-3 rounded-full bg-accent px-6 py-4 text-base font-semibold text-accent-fg shadow-md transition hover:opacity-90 sm:w-auto">
+            Inicia sesión / regístrate aquí <ArrowRight className="size-5" />
           </Link>
           <p className="mt-3 text-xs font-semibold text-[#fff0d1] [text-shadow:0_2px_4px_#000]">Gratis · Digital · Fácil de usar</p>
         </div>
@@ -82,7 +82,7 @@ export default function WelcomePage() {
           <Heart className="mx-auto size-7 text-[#e5a09b]" />
           <p className="mt-3 font-serif text-3xl font-bold">Únete al club KEIKEN</p>
           <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-[#d7d0c6]">Crea tu tarjeta digital en unos pasos. Después podrás guardarla en la pantalla de inicio de tu teléfono para tenerla a la mano en cada visita.</p>
-          <Link to="/tarjeta" className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-[#f5eee2] px-6 py-3 font-semibold text-[#242321] transition hover:opacity-90">Quiero mi tarjeta <ArrowRight className="size-4" /></Link>
+          <Link to="/cuenta" className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-[#f5eee2] px-6 py-3 font-semibold text-[#242321] transition hover:opacity-90">Inicia sesión / regístrate aquí <ArrowRight className="size-4" /></Link>
         </div>
       </section>
 
