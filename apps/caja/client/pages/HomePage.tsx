@@ -562,7 +562,7 @@ export default function HomePage() {
 				["orders", "Pedidos"],
 				["menu", "Menú"],
 			]
-		: [["stamps", "Sellos"]];
+		: [["stamps", "Sellos"], ["orders", "Pedidos"]];
 
 	return (
 		<div className="keiken-admin-shell mx-auto w-full max-w-xl px-4 pb-16 pt-5">
@@ -595,7 +595,7 @@ export default function HomePage() {
 						</div>
 					)}
 					<div className="mt-5">
-						{tab === "customers" && isAdmin ? <CustomersAdmin /> : tab === "rewards" && isAdmin ? <RewardsAdmin /> : tab === "team" && isAdmin ? <TeamAdmin /> : tab === "orders" && isAdmin ? <OrdersAdmin /> : tab === "menu" && isAdmin ? <MenuAdmin /> : <Find />}
+						{tab === "customers" && isAdmin ? <CustomersAdmin /> : tab === "rewards" && isAdmin ? <RewardsAdmin /> : tab === "team" && isAdmin ? <TeamAdmin /> : tab === "orders" ? <OrdersAdmin /> : tab === "menu" && isAdmin ? <MenuAdmin /> : <Find />}
 					</div>
 				</>
 			)}
