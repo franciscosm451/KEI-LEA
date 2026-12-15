@@ -98,6 +98,19 @@ Deno.serve(async (req: Request) => {
     const user = await currentUser(req);
     const staff = await getStaff(user);
     const isCustomerRoute = path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
+    if (path === "/app-api/staff-login-email" && method === "POST") {
+      const body = await bodyJson(req);
+      const email = String(body.email ?? "").trim().toLowerCase();
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return fail("Escribe un correo válido.");
+      const { data: staffRow, error: staffError } = await admin.from("staff_members")
+        .select("email,supabase_user_id").ilike("email", email).maybeSingle();
+      if (staffError) throw staffError;
+      if (!staffRow?.supabase_user_id) return json({ email });
+      const { data: authData, error: authError } = await admin.auth.admin.getUserById(staffRow.supabase_user_id);
+      if (authError) throw authError;
+      const authEmail = authData.user?.email?.trim().toLowerCase();
+      return json({ email: authEmail || staffRow.email.trim().toLowerCase() });
+    }
     if (path === "/app-api/register" && method === "POST") {
       const b = await bodyJson(req);
       const name = String(b.name ?? "").trim();
