@@ -571,10 +571,10 @@ Deno.serve(async (req: Request) => {
         await admin.from("orders").delete().eq("id", order.id);
         throw linesError;
       }
-      const phone = String(settings?.whatsapp_phone ?? "").replace(/\\D/g, "");
+      const phone = String(settings?.whatsapp_phone ?? "").replace(/\D/g, "");
       const money = (cents: number) => "$" + (cents / 100).toFixed(2);
-      const detail = orderLines.map((line) => "- " + line.quantity + " x " + line.item_name + (line.selected_options.length ? " (" + line.selected_options.join(", ") + ")" : "") + ": " + money(line.line_total_cents)).join("\\n");
-      const message = ["Hola, quiero confirmar mi pedido KEIKEN #" + order.order_number, "", detail, "", "Subtotal: " + money(subtotal), ...(zone ? ["Envío (" + zone.name + "): " + money(deliveryFee)] : []), "Total: " + money(subtotal + deliveryFee), "Modalidad: " + (fulfillment === "pickup" ? "Recoger en local" : "Envío a domicilio"), ...(address ? ["Dirección: " + address] : []), ...(notes ? ["Notas: " + notes] : []), "Cliente: " + customer.name, "Celular: " + customer.phone].join("\\n");
+      const detail = orderLines.map((line) => "- " + line.quantity + " x " + line.item_name + (line.selected_options.length ? " (" + line.selected_options.join(", ") + ")" : "") + ": " + money(line.line_total_cents)).join("\n");
+      const message = ["Hola, quiero confirmar mi pedido KEIKEN #" + order.order_number, "", detail, "", "Subtotal: " + money(subtotal), ...(zone ? ["Envío (" + zone.name + "): " + money(deliveryFee)] : []), "Total: " + money(subtotal + deliveryFee), "Modalidad: " + (fulfillment === "pickup" ? "Recoger en local" : "Envío a domicilio"), ...(address ? ["Dirección: " + address] : []), ...(notes ? ["Notas: " + notes] : []), "Cliente: " + customer.name, "Celular: " + customer.phone].join("\n");
       const whatsappUrl = phone ? "https://wa.me/" + phone + "?text=" + encodeURIComponent(message) : null;
       return json({ ok: true, orderId: order.id, orderNumber: order.order_number, totalCents: order.total_cents, whatsappUrl });
     }
@@ -594,7 +594,7 @@ Deno.serve(async (req: Request) => {
       return json((orders ?? []).map((o: any) => ({ ...o, items: grouped.get(o.id) ?? [] })));
     }
 
-    const orderStatusMatch = path.match(/^\\/app-api\\/orders\\/([^/]+)\\/status$/);
+    const orderStatusMatch = path.match(/^\/app-api\/orders\/([^/]+)\/status$/);
     if (orderStatusMatch && method === "PUT") {
       if (!staff) return noAccess();
       const b = await bodyJson(req);
@@ -669,7 +669,7 @@ Deno.serve(async (req: Request) => {
     if (path === "/app-api/order-settings" && method === "PUT") {
       if (!isAdmin(staff)) return noAccess();
       const b = await bodyJson(req);
-      const whatsapp = String(b.whatsappPhone ?? "").replace(/\\D/g, "");
+      const whatsapp = String(b.whatsappPhone ?? "").replace(/\D/g, "");
       if (whatsapp && !/^52\\d{10}$/.test(whatsapp)) return fail("El WhatsApp debe incluir lada de México: 52 + 10 dígitos.");
       const minimum = Math.round(Number(b.minimumOrderCents ?? 0));
       if (!Number.isInteger(minimum) || minimum < 0) return fail("Pedido mínimo inválido.");
