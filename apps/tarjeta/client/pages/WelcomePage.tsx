@@ -4,13 +4,13 @@ import { ArrowRight, Gift, Heart, Smartphone, Sparkles, Ticket } from "lucide-re
 
 export default function WelcomePage() {
   return (
-    <main className="min-h-dvh overflow-hidden bg-background text-primary">
+    <main className="min-h-dvh overflow-hidden bg-transparent text-[#fff4d2]">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
         <div>
-          <p className="font-serif text-[10px] tracking-[0.38em] text-secondary">マンガカフェ · ラーメン</p>
+          <p className="font-serif text-[10px] tracking-[0.38em] text-[#e9dcc0]">マンガカフェ · ラーメン</p>
           <p className="font-serif text-xl font-bold tracking-tight">KEIKEN <span className="text-accent">Kado</span></p>
         </div>
-        <span className="rounded-full border border-border px-3 py-1 text-[10px] font-semibold tracking-[0.2em] text-secondary">PROGRAMA DE LEALTAD</span>
+        <span className="rounded-full border border-border px-3 py-1 text-[10px] font-semibold tracking-[0.2em] text-[#fff4d2]">PROGRAMA DE LEALTAD</span>
       </header>
 
       <section className="relative mx-auto grid w-full max-w-5xl items-center gap-8 px-5 pb-12 pt-7 md:grid-cols-[1.05fr_0.95fr] md:gap-12 md:pb-20 md:pt-12">
@@ -18,16 +18,16 @@ export default function WelcomePage() {
           <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-accent-ink">
             <Sparkles className="size-4" /> CADA VISITA CUENTA
           </p>
-          <h1 className="max-w-xl font-serif text-5xl font-bold leading-[0.98] tracking-tight sm:text-6xl">
+          <h1 className="max-w-xl font-serif text-5xl font-bold leading-[0.98] tracking-tight text-[#fff4d2] [text-shadow:2px_3px_0_#17120f,0_5px_18px_#000] sm:text-6xl">
             Tus visitas tienen <span className="text-accent">recompensa.</span>
           </h1>
-          <p className="mt-5 max-w-md text-base leading-7 text-secondary">
+          <p className="mt-5 max-w-md text-base leading-7 text-[#fff0d1] [text-shadow:0_2px_5px_#000]">
             Disfruta KEIKEN, acumula sellos con tus visitas y desbloquea premios. Tu tarjeta de lealtad siempre estará contigo en el celular.
           </p>
           <Link to="/tarjeta" className="mt-7 inline-flex w-full items-center justify-center gap-3 rounded-full bg-accent px-6 py-4 text-base font-semibold text-accent-fg shadow-md transition hover:opacity-90 sm:w-auto">
             Obtener mi tarjeta <ArrowRight className="size-5" />
           </Link>
-          <p className="mt-3 text-xs text-tertiary">Gratis · Digital · Fácil de usar</p>
+          <p className="mt-3 text-xs font-semibold text-[#fff0d1] [text-shadow:0_2px_4px_#000]">Gratis · Digital · Fácil de usar</p>
         </div>
 
         <div className="relative mx-auto w-full max-w-sm">
@@ -69,11 +69,11 @@ export default function WelcomePage() {
         </div>
       </section>
 
-      <section className="border-y border-border bg-surface">
+      <section className="border-y border-white/20 bg-black/35 backdrop-blur-[2px]">
         <div className="mx-auto grid max-w-5xl gap-6 px-5 py-10 sm:grid-cols-3">
-          <div className="flex gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><Ticket className="size-5" /></span><div><h2 className="font-serif font-semibold">Acumula sellos</h2><p className="mt-1 text-sm leading-6 text-secondary">Registra tus visitas y sigue tu progreso desde tu celular.</p></div></div>
-          <div className="flex gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><Gift className="size-5" /></span><div><h2 className="font-serif font-semibold">Desbloquea premios</h2><p className="mt-1 text-sm leading-6 text-secondary">Consulta los premios disponibles y canjéalos en caja.</p></div></div>
-          <div className="flex gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><Smartphone className="size-5" /></span><div><h2 className="font-serif font-semibold">Siempre contigo</h2><p className="mt-1 text-sm leading-6 text-secondary">Guarda un acceso directo a tu tarjeta en la pantalla de inicio.</p></div></div>
+          <div className="flex gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><Ticket className="size-5" /></span><div><h2 className="font-serif font-semibold text-[#fff4d2] [text-shadow:1px_2px_3px_#000]">Acumula sellos</h2><p className="mt-1 text-sm leading-6 text-[#f5e9ca]">Registra tus visitas y sigue tu progreso desde tu celular.</p></div></div>
+          <div className="flex gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><Gift className="size-5" /></span><div><h2 className="font-serif font-semibold text-[#fff4d2] [text-shadow:1px_2px_3px_#000]">Desbloquea premios</h2><p className="mt-1 text-sm leading-6 text-[#f5e9ca]">Consulta los premios disponibles y canjéalos en caja.</p></div></div>
+          <div className="flex gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent"><Smartphone className="size-5" /></span><div><h2 className="font-serif font-semibold text-[#fff4d2] [text-shadow:1px_2px_3px_#000]">Siempre contigo</h2><p className="mt-1 text-sm leading-6 text-[#f5e9ca]">Guarda un acceso directo a tu tarjeta en la pantalla de inicio.</p></div></div>
         </div>
       </section>
 
@@ -86,7 +86,7 @@ export default function WelcomePage() {
         </div>
       </section>
 
-      <footer className="mx-auto max-w-5xl px-5 pb-8 text-center text-xs text-tertiary">
+      <footer className="mx-auto max-w-5xl px-5 pb-8 text-center text-xs font-semibold text-[#fff0d1] [text-shadow:0_2px_4px_#000]">
         KEIKEN Kado · Manga Café & Ramen
       </footer>
     </main>
