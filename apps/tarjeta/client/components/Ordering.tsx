@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../../shared/api";
 import { PrivateImage } from "../../../shared/PrivateImage";
 import { toast } from "./Toast";
-import { ArrowUpRight, Check, ChevronDown, Minus, Plus, ShoppingBag, Soup } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Minus, Plus, ShoppingBag, Soup } from "lucide-react";
 
 type Category = { id: string; name: string };
 type Item = { id: string; category_id: string | null; name: string; description: string | null; price_cents: number; image_key: string | null; options: string[] };
@@ -126,7 +126,7 @@ export function CustomerOrdering() {
       {visibleItems.length === 0 && <div className="col-span-2 rounded-2xl border border-dashed border-[#d9d0c3] bg-[#f5f0e7] p-7 text-center"><Soup className="mx-auto size-8 text-[#a99d8d]"/><p className="mt-2 font-serif text-lg">Próximamente</p><p className="mt-1 text-xs text-[#82786c]">Estamos preparando esta parte del menú.</p></div>}
     </div>
 
-    {cart.length > 0 && <section className="overflow-hidden rounded-[1.6rem] border border-[#d9d0c3] bg-[#f5f0e7] shadow-sm">
+    {cart.length > 0 && <section id="keiken-cart" className="overflow-hidden rounded-[1.6rem] border border-[#d9d0c3] bg-[#f5f0e7] shadow-sm">
       <div className="flex items-center justify-between bg-[#292621] px-5 py-4 text-[#f7f0e5]">
         <div className="flex items-center gap-2"><ShoppingBag className="size-4 text-[#d9a29a]"/><h2 className="font-serif text-xl">Tu pedido</h2></div>
         <span className="rounded-full bg-white/10 px-3 py-1 text-xs">{itemCount} {itemCount === 1 ? "artículo" : "artículos"}</span>
