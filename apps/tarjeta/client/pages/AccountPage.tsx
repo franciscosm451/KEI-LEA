@@ -59,7 +59,7 @@ export default function AccountPage() {
 
         <section className="mt-5 overflow-hidden rounded-[2rem] border border-[#d6c397] bg-[#fff4d2] text-[#17120f] shadow-2xl">
           <div className="bg-[#171717] px-6 py-7 text-center text-[#fff4d2]">
-            <img src="/kado-icon.png.jpeg" alt="Logo KEIKEN" className="mx-auto size-24 rounded-3xl border border-[#d6c397]/50 bg-[#fff4d2] object-contain p-2 shadow-xl" />
+            <img src="/kado-icon.png.jpeg" alt="Logo KEIKEN" className="mx-auto size-24 rounded-none border-0 bg-transparent object-contain p-0 shadow-none" />
             <p className="mt-4 font-serif text-[10px] tracking-[0.35em] text-[#e9dcc0]">マンガカフェ · ラーメン</p>
             <h1 className="mt-2 font-serif text-3xl">KEIKEN Kado</h1>
             <p className="mt-2 text-sm text-[#e8ddc7]">Tu tarjeta de lealtad digital empieza aquí.</p>
