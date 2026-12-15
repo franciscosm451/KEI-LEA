@@ -5,8 +5,26 @@ import { apiFetch } from "./api";
 const AUTH_REDIRECT_URL = "https://keiken-kado.vercel.app";
 
 export async function signInWithEmail(email: string, password: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  let loginEmail = normalizedEmail;
+  // Staff accounts may share a Supabase user with a customer card whose
+  // Auth email is now the phone-derived internal address. Resolve that
+  // address server-side so Caja staff can continue entering their email.
+  try {
+    const response = await apiFetch("/app-api/staff-login-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: normalizedEmail }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.ok && typeof result.email === "string" && result.email) {
+      loginEmail = result.email;
+    }
+  } catch {
+    // Keep the normal email login as a fallback if the lookup is unavailable.
+  }
   const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({
-    email: email.trim().toLowerCase(),
+    email: loginEmail,
     password,
   });
   if (error) throw error;
