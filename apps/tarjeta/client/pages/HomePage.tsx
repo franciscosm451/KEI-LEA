@@ -36,7 +36,7 @@ function MascotStamp({ mascot }: { mascot: "cat" | "dog" }) {
     <img
       src={mascot === "cat" ? "/cat.PNG" : "/dog.PNG"}
       alt={mascot === "cat" ? "Gato KEIKEN" : "Perro KEIKEN"}
-      className="h-[82%] w-[82%] object-contain"
+      className="h-[123%] w-[123%] object-contain"
       loading="lazy"
     />
   );
@@ -221,7 +221,7 @@ export default function HomePage() {
 									const filled = n <= balance;
 									return (
 										<div key={n} className="relative">
-											<div className={`keiken-stamp flex aspect-square items-center justify-center rounded-full border-2 font-serif ${filled ? "border-accent bg-accent text-accent-fg" : "border-dashed border-border-strong text-tertiary"}`}>
+											<div className={`keiken-stamp flex aspect-square items-center justify-center overflow-hidden rounded-full border-2 font-serif ${filled ? "border-accent bg-accent text-accent-fg" : "border-dashed border-border-strong text-tertiary"}`}>
 												{filled ? <span className="flex h-full w-full items-center justify-center" aria-label={`Sello ${n}`}><MascotStamp mascot={earnedMarks[n - 1] ?? "cat"} /></span> : <span className="text-xs tabular-nums">{n}</span>}
 											</div>
 											{milestones.has(n) && (
