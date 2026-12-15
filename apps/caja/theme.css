@@ -1,54 +1,92 @@
-/* Tema japonés: papel washi, tinta sumi. El acento (bermellón) viene del proyecto. */
+/* KEIKEN — Japanese retro loyalty card */
+@import url('https://fonts.googleapis.com/css2?family=Gasoek+One&display=swap');
 :root {
-  --color-background: oklch(95.5% 0.014 85);
-  --color-surface: oklch(98.2% 0.008 85);
-  --color-raised: oklch(98.2% 0.008 85);
-  --color-inset: oklch(92.5% 0.018 82);
-  --color-primary: oklch(22% 0.012 60);
-  --color-secondary: oklch(44% 0.015 65);
-  --color-tertiary: oklch(60% 0.015 70);
-  --color-border-weak: oklch(92% 0.014 82);
-  --color-border: oklch(86% 0.02 78);
-  --color-border-strong: oklch(62% 0.03 70);
-  --color-sheet: oklch(98.2% 0.008 85);
-  --shadow-sm-base: 0 1px 2px 0 rgb(40 30 20 / 0.06);
-  --shadow-base: 0 1px 2px 0 rgb(40 30 20 / 0.06);
-  --shadow-md-base: 0 2px 4px 0 rgb(40 30 20 / 0.07);
-  --shadow-lg-base: 0 2px 8px -2px rgb(40 30 20 / 0.10);
-  --shadow-xl-base: 0 24px 48px -16px rgb(40 30 20 / 0.18);
-  --color-nav: var(--color-background);
-  --color-nav-line: transparent;
-  --theme-shadow-nav: 0 0 #0000;
-  --radius-content: 0.75rem;
-  --radius-btn: 9999px;
-  --type-title: 1.75rem;
-  --type-title-lh: 2.25rem;
-  --type-stat: 2rem;
-  --type-stat-lh: 2.5rem;
+  color-scheme: dark;
+  --font-display: "Gasoek One", "Arial Black", sans-serif;
+  --font-ui: "Century Gothic", CenturyGothic, AppleGothic, Arial, sans-serif;
+  --color-background: #090909;
+  --color-surface: #fff4d2;
+  --color-raised: #fff8e6;
+  --color-inset: #eadfbe;
+  --color-primary: #17120f;
+  --color-secondary: #51483d;
+  --color-tertiary: #85745f;
+  --color-border-weak: #e9d9ad;
+  --color-border: #d6c397;
+  --color-border-strong: #9b8561;
+  --color-sheet: #fff5d9;
+  --color-nav: #111;
+  --color-nav-line: #39332d;
+  --shadow-sm-base: 0 2px 4px rgb(0 0 0 / .18);
+  --shadow-base: 0 3px 8px rgb(0 0 0 / .22);
+  --shadow-md-base: 0 6px 14px rgb(0 0 0 / .24);
+  --shadow-lg-base: 0 10px 24px rgb(0 0 0 / .28);
+  --shadow-xl-base: 0 24px 48px rgb(0 0 0 / .35);
+  --radius-content: 1rem;
+  --radius-btn: .8rem;
 }
-:root:where([data-scheme="dark"]) {
-  --color-background: oklch(16% 0.008 60);
-  --color-surface: oklch(21% 0.009 60);
-  --color-raised: oklch(24% 0.009 60);
-  --color-inset: rgb(245 235 220 / 0.06);
-  --color-primary: oklch(93% 0.012 85);
-  --color-secondary: oklch(74% 0.014 80);
-  --color-tertiary: oklch(56% 0.014 75);
-  --color-border-weak: rgb(245 235 220 / 0.08);
-  --color-border: rgb(245 235 220 / 0.14);
-  --color-border-strong: rgb(245 235 220 / 0.4);
-  --color-sheet: oklch(21% 0.009 60);
-  --shadow-sm-base: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-  --shadow-base: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-  --shadow-md-base: 0 2px 4px 0 rgb(0 0 0 / 0.4);
-  --shadow-xl-base: 0 25px 50px -12px rgb(0 0 0 / 0.7);
-  --shadow-lg-base: 0 2px 10px -2px rgb(0 0 0 / 0.5);
+body, button, input, textarea, select { font-family: var(--font-ui); }
+.font-serif { font-family: var(--font-display)!important; font-weight:400; letter-spacing:.01em; }
+.font-sans, .font-medium, .font-semibold, .font-bold { font-family:var(--font-ui); }
+html, body { background:#080808; }
+body {
+ color:#fff4d2;
+ background-image:
+   radial-gradient(ellipse at 50% 0%, transparent 0 18px, #262626 19px 21px, transparent 22px 28px, #262626 29px 31px, transparent 32px),
+   radial-gradient(ellipse at 0% 50%, transparent 0 18px, #262626 19px 21px, transparent 22px 28px, #262626 29px 31px, transparent 32px);
+ background-size:42px 42px;
 }
-@media (width < 48rem) {
-  :root {
-    --color-background: oklch(95.5% 0.014 85);
-  }
-  :root:where([data-scheme="dark"]) {
-    --color-background: oklch(16% 0.008 60);
-  }
+.bg-surface, .bg-raised, .bg-sheet { color:#17120f; }
+.bg-inset { color:#17120f; }
+.border-border, .border-border-weak, .border-border-strong { border-color:#d6c397; }
+.text-primary { color:#fff4d2; }
+.text-secondary { color:#51483d; }
+.text-tertiary { color:#85745f; }
+::selection { color:#fff5d9; background:#ef262d; }
+
+/* Shared KEIKEN card and admin surfaces */
+.keiken-header { background:#171717; border-radius:0 0 2rem 2rem; box-shadow:0 8px 0 #000; }
+.keiken-page { padding-bottom:2.5rem; }
+.keiken-stamp-card { background:#fff4d2; border:2px solid #e7d7aa; box-shadow:0 5px 0 #000; }
+.keiken-stamp-summary { background:#1d1d1d; color:#fff; border-radius:1rem; padding:.8rem .9rem; }
+.keiken-stamp-summary .text-secondary { color:#fff4d2; }
+.keiken-stamp-grid { padding:.1rem .15rem .2rem; }
+.keiken-stamp { border-color:#a99a7c; color:#74654e; background:transparent; }
+.keiken-stamp.bg-accent { background:#d8c9a5; color:#211b15; border-color:#d8c9a5; }
+.keiken-scan-button { background:#ed262e!important; color:white!important; border:2px solid #ff5960; box-shadow:0 4px 0 #8f151b; }
+.keiken-section > h2 { margin-bottom:.55rem; text-shadow:2px 2px 0 #000; }
+.keiken-section > p, .keiken-section > ul { background:#fff4d2; color:#17120f; border-radius:1.1rem; border-color:#e7d7aa; }
+.bg-surface { background-color:#fff4d2; color:#17120f; }
+.bg-surface .text-primary { color:#17120f; }
+.bg-surface .text-secondary { color:#51483d; }
+.bg-surface .text-tertiary { color:#85745f; }
+.keiken-admin-shell { color:#fff4d2; }
+[role="tablist"] { background:#171717!important; border-color:#39332d!important; }
+[role="tab"][aria-selected="true"] { background:#ed262e!important; color:#fff!important; }
+
+/* Contraste por superficie: negro = texto claro; crema = texto oscuro. */
+.text-primary { color: #fff4d2; }
+.text-secondary { color: #fff0c9; }
+.text-tertiary { color: #e0d2b2; }
+.bg-surface, .bg-raised, .bg-sheet, .bg-inset {
+  color: #17120f;
 }
+.bg-surface .text-primary, .bg-raised .text-primary, .bg-sheet .text-primary,
+.bg-inset .text-primary { color: #17120f; }
+.bg-surface .text-secondary, .bg-raised .text-secondary, .bg-sheet .text-secondary,
+.bg-inset .text-secondary { color: #51483d; }
+.bg-surface .text-tertiary, .bg-raised .text-tertiary, .bg-sheet .text-tertiary,
+.bg-inset .text-tertiary { color: #85745f; }
+/* Las secciones Premios/Movimientos están sobre el fondo negro, no sobre una tarjeta. */
+.keiken-section > h2 { color: #fff4d2 !important; }
+/* Texto dentro de los paneles crema de esas secciones. */
+.keiken-section > p, .keiken-section > ul { color: #17120f; }
+.keiken-section > p .text-secondary, .keiken-section > ul .text-secondary { color: #51483d; }
+/* Los inputs oscuros conservan texto claro incluso dentro de un modal crema. */
+input.bg-background, textarea.bg-background, select.bg-background,
+.bg-surface input.bg-background, .bg-surface textarea.bg-background,
+.bg-surface select.bg-background {
+  color: #fff4d2 !important;
+  caret-color: #fff4d2;
+}
+input.bg-background::placeholder, textarea.bg-background::placeholder { color: #d2c7ad; opacity: 1; }

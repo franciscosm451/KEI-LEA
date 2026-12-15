@@ -1,10 +1,13 @@
 import React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster } from "./components/Toast";
 import HomePage from "./pages/HomePage";
 
 export default function App() {
 	return (
+		<QueryClientProvider client={queryClient}>
 		<BrowserRouter>
 			<div className="min-h-dvh bg-background text-primary">
 				<Routes>
@@ -13,5 +16,6 @@ export default function App() {
 			</div>
 			<Toaster position="top-center" />
 		</BrowserRouter>
+		</QueryClientProvider>
 	);
 }

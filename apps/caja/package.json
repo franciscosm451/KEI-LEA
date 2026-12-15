@@ -1,0 +1,6 @@
+{
+  "name": "kei-lea-caja",
+  "private": true,
+  "type": "module",
+  "main": "server.ts"
+}

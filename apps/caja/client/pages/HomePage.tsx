@@ -1,8 +1,10 @@
+import { apiFetch } from "../../../shared/api";
+import { PrivateImage } from "../../../shared/PrivateImage";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { ArrowLeft, Gift, ImagePlus, Pencil, Plus, QrCode, RefreshCw, Trash2, Undo2 } from "lucide-react";
-import { session } from "../../auth";
+import { getCurrentUser } from "../../../shared/auth-client";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { Label } from "../components/Label";
@@ -12,10 +14,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ProfileMenu } from "../components/ProfileMenu";
 import { toast } from "../components/Toast";
 
-type Hit = { id: string; name: string; email: string | null; code: string; balance: number };
+type Hit = { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; balance: number };
 type Reward = { id: string; name: string; description: string | null; stamps_cost: number; active: boolean; image_key: string | null };
 type EventRow = { id: string; kind: "stamp" | "redeem" | "visit"; amount: number; reward_name: string | null; created_at: string };
-type Detail = { customer: { id: string; name: string; email: string | null; code: string }; balance: number; events: EventRow[]; rewards: Reward[] };
+type Detail = { customer: { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; password_reset_required: boolean; last_password_reset_at: string | null }; balance: number; events: EventRow[]; rewards: Reward[] };
 type StaffRow = { email: string; name: string | null; role: "admin" | "staff"; joined: boolean };
 type Tab = "stamps" | "customers" | "rewards" | "team";
 
@@ -24,14 +26,14 @@ const hora = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "nume
 const eventLabel = (e: EventRow) => (e.kind === "stamp" ? "Sello" : e.kind === "visit" ? "Visita por QR" : `Canje: ${e.reward_name ?? "premio"}`);
 
 async function api(path: string, method: string, body?: unknown) {
-	const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+	const res = await apiFetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
 	const data = await res.json().catch(() => ({}));
 	if (!res.ok) throw new Error(data.error || "No se pudo completar");
 	return data;
 }
 
 async function uploadImage(file: File): Promise<string> {
-	const res = await fetch("/app-api/files", {
+	const res = await apiFetch("/app-api/files", {
 		method: "POST",
 		headers: { "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name) },
 		body: file,
@@ -78,10 +80,12 @@ function VisitQR() {
 	);
 }
 
-function CustomerPanel({ id, onBack }: { id: string; onBack: () => void }) {
+function CustomerPanel({ id, onBack, adminMode = false }: { id: string; onBack: () => void; adminMode?: boolean }) {
 	const qc = useQueryClient();
 	const [busy, setBusy] = useState(false);
-	const { data, isLoading } = useQuery<Detail>({ queryKey: ["customer", id], queryFn: () => fetch(`/app-api/customers/${id}`).then((r) => r.json()) });
+	const [editing, setEditing] = useState(false);
+	const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+	const { data, isLoading } = useQuery<Detail>({ queryKey: ["customer", id], queryFn: () => apiFetch(`/app-api/customers/${id}`).then((r) => r.json()) });
 
 	async function run(fn: () => Promise<unknown>, ok: string) {
 		setBusy(true);
@@ -89,6 +93,22 @@ function CustomerPanel({ id, onBack }: { id: string; onBack: () => void }) {
 			await fn();
 			await qc.invalidateQueries();
 			toast.success(ok);
+		} catch (e: any) {
+			toast.error(e.message);
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	async function generateTemporaryPassword() {
+		if (!window.confirm("¿Confirmas que verificaste la identidad del cliente y quieres generar una contraseña temporal nueva? La contraseña anterior dejará de funcionar.")) return;
+		setBusy(true);
+		setTemporaryPassword(null);
+		try {
+			const result = await api("/app-api/customers/" + id + "/recover", "POST") as { temporaryPassword: string };
+			setTemporaryPassword(result.temporaryPassword);
+			await qc.invalidateQueries({ queryKey: ["customer", id] });
+			toast.success("Contraseña temporal generada. Compártela directamente con el cliente.");
 		} catch (e: any) {
 			toast.error(e.message);
 		} finally {
@@ -105,11 +125,33 @@ function CustomerPanel({ id, onBack }: { id: string; onBack: () => void }) {
 				<div className="mt-4 h-64 animate-pulse rounded-2xl bg-inset" />
 			) : (
 				<>
+
 					<section className="mt-3 rounded-2xl border border-border bg-surface p-5">
+						{adminMode && <div className="mb-4 flex flex-wrap justify-end gap-2"><Button variant="tertiary" disabled={busy} onClick={() => setEditing((v) => !v)}><Pencil className="size-4" /> {editing ? "Cancelar edición" : "Editar ficha"}</Button><Button variant="tertiary" disabled={busy} onClick={generateTemporaryPassword}>Ayudar a recuperar acceso</Button></div>}
+						{temporaryPassword && <div className="mb-4 rounded-xl border border-accent-edge bg-inset p-3"><p className="text-xs font-semibold">Contraseña temporal (se muestra una sola vez)</p><p className="mt-2 break-all font-mono text-lg tracking-wider">{temporaryPassword}</p><Button className="mt-2" variant="tertiary" onClick={() => { void navigator.clipboard.writeText(temporaryPassword); toast.success("Contraseña copiada"); }}>Copiar contraseña</Button><p className="mt-2 text-xs text-secondary">Entrégala directamente al cliente y no la guardes en la ficha. La app le exigirá crear una contraseña distinta al iniciar sesión.</p></div>}
+						{editing && adminMode && (
+							<form className="mb-5 space-y-3" onSubmit={async (e) => {
+								e.preventDefault();
+								const values = new FormData(e.currentTarget);
+								await run(() => api("/app-api/customers/" + id, "PUT", { name: String(values.get("name") ?? ""), email: String(values.get("email") ?? ""), nickname: String(values.get("nickname") ?? ""), phone: String(values.get("phone") ?? "") }), "Ficha actualizada");
+								setEditing(false);
+							}}>
+								<div><Label htmlFor="customer-name">Nombre completo</Label><Input id="customer-name" name="name" className="mt-1" defaultValue={data.customer.name} required maxLength={120} /></div>
+								<div><Label htmlFor="customer-nickname">Nickname</Label><Input id="customer-nickname" name="nickname" className="mt-1" defaultValue={data.customer.nickname ?? ""} maxLength={24} /></div>
+								<div><Label htmlFor="customer-phone">Celular</Label><Input id="customer-phone" name="phone" className="mt-1" defaultValue={data.customer.phone ?? ""} placeholder="10 dígitos" /></div>
+								<p className="text-xs text-secondary">Confirma que el número pertenece al cliente antes de guardarlo. Se vinculará como acceso a su tarjeta.</p>
+								<div><Label htmlFor="customer-email">Correo anterior (opcional)</Label><Input id="customer-email" name="email" type="email" className="mt-1" defaultValue={data.customer.email ?? ""} maxLength={254} /></div>
+								<Button type="submit" isLoading={busy}>Guardar cambios</Button>
+							</form>
+						)}
+
+						{adminMode && data.customer.password_reset_required && <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Recuperación pendiente: el cliente debe cambiar su contraseña temporal al iniciar sesión.</p>}
+						{adminMode && data.customer.last_password_reset_at && <p className="mb-3 text-xs text-secondary">Última recuperación: {hora(data.customer.last_password_reset_at)}</p>}
 						<div className="flex items-start justify-between gap-3">
 							<div className="min-w-0">
 								<h2 className="truncate font-serif text-xl">{data.customer.name}</h2>
 								<p className="mt-0.5 font-mono text-sm tracking-widest text-secondary">{data.customer.code}</p>
+								<p className="mt-1 text-xs text-secondary">{data.customer.nickname ? "@" + data.customer.nickname : "Sin nickname"}{data.customer.phone ? " · " + data.customer.phone : " · Sin celular"}{data.customer.email ? " · " + data.customer.email : ""}</p>
 							</div>
 							<div className="text-right">
 								<p className="font-serif text-4xl leading-none tabular-nums">{data.balance}</p>
@@ -182,7 +224,7 @@ function Find() {
 	const term = q.trim();
 	const { data: hits, isFetching } = useQuery<Hit[]>({
 		queryKey: ["hits", term],
-		queryFn: () => fetch(`/app-api/customers?q=${encodeURIComponent(term)}`).then((r) => r.json()),
+		queryFn: () => apiFetch(`/app-api/customers?q=${encodeURIComponent(term)}`).then((r) => r.json()),
 		enabled: term.length >= 2,
 	});
 
@@ -192,7 +234,7 @@ function Find() {
 		<div className="space-y-5">
 			<VisitQR />
 			<div>
-				<Label htmlFor="q">Código, nombre o correo del cliente</Label>
+				<Label htmlFor="q">Código, nombre, nickname o celular del cliente</Label>
 				<Input id="q" className="mt-2" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej. K7M2QX" />
 				<div className="mt-4">
 					{term.length < 2 ? (
@@ -210,7 +252,7 @@ function Find() {
 											<p className="truncate text-sm font-medium">{h.name}</p>
 											<p className="truncate text-xs text-secondary">
 												<span className="font-mono tracking-widest">{h.code}</span>
-												{h.email ? ` · ${h.email}` : ""}
+												{h.nickname ? ` · @${h.nickname}` : ""}{h.phone ? ` · ${h.phone}` : h.email ? ` · ${h.email}` : ""}
 											</p>
 										</div>
 										<span className="text-sm tabular-nums text-secondary">{sellos(h.balance)}</span>
@@ -227,11 +269,13 @@ function Find() {
 
 // ---------- Clientes registrados (administración) ----------
 
-type Recent = { id: string; name: string; email: string | null; code: string; created_at: string; balance: number; last_visit: string | null };
+type Recent = { id: string; name: string; email: string | null; nickname: string | null; phone: string | null; code: string; created_at: string; balance: number; last_visit: string | null };
 
 function CustomersAdmin() {
-	const { data, isLoading } = useQuery<Recent[]>({ queryKey: ["recent-customers"], queryFn: () => fetch("/app-api/customers/recent").then((r) => r.json()) });
+	const [picked, setPicked] = useState<string | null>(null);
+	const { data, isLoading } = useQuery<Recent[]>({ queryKey: ["recent-customers"], queryFn: () => apiFetch("/app-api/customers/recent").then((r) => r.json()) });
 	const list = data ?? [];
+	if (picked) return <CustomerPanel id={picked} adminMode onBack={() => setPicked(null)} />;
 	return (
 		<div className="space-y-4">
 			<div className="flex items-baseline justify-between">
@@ -246,17 +290,13 @@ function CustomersAdmin() {
 				<ul className="divide-y divide-border-weak overflow-hidden rounded-2xl border border-border bg-surface">
 					{list.map((c) => (
 						<li key={c.id} className="flex items-center gap-3 px-4 py-3">
-							<div className="min-w-0 flex-1">
+							<button type="button" onClick={() => setPicked(c.id)} className="min-w-0 flex-1 text-left hover:opacity-75">
 								<p className="truncate text-sm font-medium">{c.name}</p>
-								<p className="truncate text-xs text-secondary">
-									{c.email ?? "sin correo"} · <span className="font-mono tracking-widest">{c.code}</span>
-								</p>
-								<p className="text-xs text-tertiary">
-									Registrado {new Date(c.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
-									{c.last_visit ? ` · última visita ${hora(c.last_visit)}` : " · sin visitas"}
-								</p>
-							</div>
+								<p className="truncate text-xs text-secondary">{c.nickname ? "@" + c.nickname : "sin nickname"} · {c.phone ?? c.email ?? "sin celular"} · <span className="font-mono tracking-widest">{c.code}</span></p>
+								<p className="text-xs text-tertiary">Registrado {new Date(c.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}{c.last_visit ? ` · última visita ${hora(c.last_visit)}` : " · sin visitas"}</p>
+							</button>
 							<span className="text-sm tabular-nums text-secondary">{sellos(c.balance)}</span>
+							<button type="button" aria-label={`Abrir ficha de ${c.name}`} onClick={() => setPicked(c.id)} className="rounded-lg p-2 text-secondary hover:bg-inset"><Pencil className="size-4" /></button>
 						</li>
 					))}
 				</ul>
@@ -273,7 +313,7 @@ const COST_CHIPS = [3, 5, 8, 10, 15];
 
 function RewardsAdmin() {
 	const qc = useQueryClient();
-	const { data: rewards } = useQuery<Reward[]>({ queryKey: ["rewards"], queryFn: () => fetch("/app-api/rewards").then((r) => r.json()) });
+	const { data: rewards } = useQuery<Reward[]>({ queryKey: ["rewards"], queryFn: () => apiFetch("/app-api/rewards").then((r) => r.json()) });
 	const [draft, setDraft] = useState<Draft | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -353,7 +393,7 @@ function RewardsAdmin() {
 
 					<div className="flex items-center gap-4">
 						<div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-inset">
-							{draft.imageKey ? <img src={`/app-api/files/${draft.imageKey}`} alt="" className="size-full object-cover" /> : <Gift className="size-8 text-tertiary" />}
+							{draft.imageKey ? <PrivateImage imageKey={draft.imageKey} alt="" className="size-full object-cover" /> : <Gift className="size-8 text-tertiary" />}
 						</div>
 						<div className="min-w-0 flex-1">
 							<label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-inset">
@@ -424,7 +464,7 @@ function RewardsAdmin() {
 				{(rewards ?? []).map((r) => (
 					<li key={r.id} className="flex items-center gap-3 px-4 py-3">
 						<div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-inset">
-							{r.image_key ? <img src={`/app-api/files/${r.image_key}`} alt="" className="size-full object-cover" /> : <Gift className="size-5 text-tertiary" />}
+							{r.image_key ? <PrivateImage imageKey={r.image_key} alt="" className="size-full object-cover" /> : <Gift className="size-5 text-tertiary" />}
 						</div>
 						<div className={`min-w-0 flex-1 ${r.active ? "" : "opacity-50"}`}>
 							<p className="truncate text-sm font-medium">{r.name}</p>
@@ -448,8 +488,8 @@ function RewardsAdmin() {
 
 function TeamAdmin() {
 	const qc = useQueryClient();
-	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => session.get() });
-	const { data: staff } = useQuery<StaffRow[]>({ queryKey: ["staff"], queryFn: () => fetch("/app-api/staff").then((r) => r.json()) });
+	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => getCurrentUser() });
+	const { data: staff } = useQuery<StaffRow[]>({ queryKey: ["staff"], queryFn: () => apiFetch("/app-api/staff").then((r) => r.json()) });
 	const [email, setEmail] = useState("");
 	const [role, setRole] = useState<"admin" | "staff">("staff");
 
@@ -508,8 +548,8 @@ function TeamAdmin() {
 
 export default function HomePage() {
 	const [tab, setTab] = useState<Tab>("stamps");
-	const { data: access, isLoading } = useQuery<{ role: "admin" | "staff" | null }>({ queryKey: ["access"], queryFn: () => fetch("/app-api/access").then((r) => r.json()) });
-	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => session.get() });
+	const { data: access, isLoading } = useQuery<{ role: "admin" | "staff" | null }>({ queryKey: ["access"], queryFn: () => apiFetch("/app-api/access").then((r) => r.json()) });
+	const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => getCurrentUser() });
 	const isAdmin = access?.role === "admin";
 
 	const tabs: [Tab, string][] = isAdmin
@@ -522,8 +562,8 @@ export default function HomePage() {
 		: [["stamps", "Sellos"]];
 
 	return (
-		<div className="mx-auto w-full max-w-xl px-4 pb-16 pt-5">
-			<header className="flex items-center justify-between gap-3">
+		<div className="keiken-admin-shell mx-auto w-full max-w-xl px-4 pb-16 pt-5">
+			<header className="keiken-header -mx-4 -mt-5 mb-5 flex items-center justify-between gap-3 px-5 py-5">
 				<div>
 					<p className="font-serif text-[11px] tracking-[0.3em] text-accent-ink">会計</p>
 					<h1 className="font-serif text-2xl tracking-tight">Caja</h1>

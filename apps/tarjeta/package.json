@@ -1,0 +1,6 @@
+{
+  "name": "kei-lea-tarjeta",
+  "private": true,
+  "type": "module",
+  "main": "server.ts"
+}
