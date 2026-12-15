@@ -20,9 +20,15 @@ function normalizeMexicanPhone(value: string) {
   return value.trim();
 }
 
+function phoneAuthEmail(value: string) {
+  const normalized = normalizeMexicanPhone(value);
+  const digits = normalized.replace(/\D/g, "");
+  return `celular-${digits}@clientes.kei-lea.invalid`;
+}
+
 export async function signInWithPhone(phone: string, password: string) {
   const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({
-    phone: normalizeMexicanPhone(phone),
+    email: phoneAuthEmail(phone),
     password,
   });
   if (error) throw error;
