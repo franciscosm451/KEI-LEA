@@ -760,10 +760,13 @@ Deno.serve(async (req: Request) => {
       const [{ data: owned, error: ownedError }, { data: reward, error: rewardError }] = await Promise.all([
         admin.from("files").select("key").eq("key", key).in("owner_id", ownerIds).maybeSingle(),
         admin.from("rewards").select("id").eq("image_key", key).eq("active", true).limit(1).maybeSingle(),
+        admin.from("menu_items").select("id").eq("image_key", key).eq("available", true).limit(1).maybeSingle(),
       ]);
       if (ownedError) throw ownedError;
       if (rewardError) throw rewardError;
-      if (!owned && !reward) return fail("Not found", 404);
+      const { data: menuImage, error: menuImageError } = await admin.from("menu_items").select("id").eq("image_key", key).eq("available", true).limit(1).maybeSingle();
+      if (menuImageError) throw menuImageError;
+      if (!owned && !reward && !menuImage) return fail("Not found", 404);
       const { data: blob, error: storageError } = await admin.storage.from(BUCKET).download(key);
       if (storageError || !blob) return fail("Not found", 404);
       return new Response(blob, { headers: { ...cors, "Content-Type": file.content_type, "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline; filename*=UTF-8''" + encodeURIComponent(file.name), "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "private, max-age=300" } });
