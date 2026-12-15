@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import jsQR from "jsqr";
 import { Gift, QrCode, X } from "lucide-react";
 import { ProfileMenu } from "../components/ProfileMenu";
+import { CustomerOrdering } from "../components/Ordering";
 import { toast } from "../components/Toast";
 
 type Reward = { id: string; name: string; description: string | null; stamps_cost: number; image_key: string | null };
@@ -298,6 +299,10 @@ export default function HomePage() {
 									})}
 								</ul>
 							)}
+						</section>
+
+						<section className="mt-2">
+							<CustomerOrdering />
 						</section>
 
 						<section className="keiken-section">
