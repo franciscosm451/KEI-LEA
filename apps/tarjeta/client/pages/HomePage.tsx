@@ -25,11 +25,37 @@ async function api(path: string, method: string, body?: unknown) {
 const sellos = (n: number) => `${n} ${Math.abs(n) === 1 ? "sello" : "sellos"}`;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
 const eventLabel = (e: EventRow) => (e.kind === "stamp" ? "Sello" : e.kind === "visit" ? "Visita por QR" : `Canje: ${e.reward_name ?? "premio"}`);
-const mascotForStamp = (id: string, index: number) => {
+const mascotForStamp = (id: string, index: number): "cat" | "dog" => {
   let hash = 2166136261;
   for (const char of `${id}:${index}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-  return (hash >>> 0) % 2 === 0 ? "🐱" : "🐶";
+  return (hash >>> 0) % 2 === 0 ? "cat" : "dog";
 };
+
+function MascotStamp({ mascot }: { mascot: "cat" | "dog" }) {
+  return mascot === "cat" ? (
+    <svg viewBox="0 0 100 100" role="img" aria-label="Mascota gato KEIKEN" className="h-[82%] w-[82%]">
+      <path d="M17 42 19 10 42 25 Q50 22 58 25 L81 10 83 43 Q92 57 86 76 Q78 94 50 94 Q22 94 14 76 Q8 57 17 42Z" fill="#8d8b88" stroke="#282522" strokeWidth="5" strokeLinejoin="round"/>
+      <path d="M24 29 23 17 38 29M76 29 77 17 62 29" fill="#f2b6b1" stroke="#282522" strokeWidth="3" strokeLinejoin="round"/>
+      <path d="M27 38 38 31M44 29 48 37M56 37 61 29M67 31 74 38" stroke="#55514e" strokeWidth="4" strokeLinecap="round"/>
+      <path d="M22 55 Q30 45 39 54M61 54 Q70 45 78 55" fill="none" stroke="#282522" strokeWidth="5" strokeLinecap="round"/>
+      <path d="M38 67 Q50 77 62 67" fill="none" stroke="#282522" strokeWidth="4" strokeLinecap="round"/>
+      <path d="M47 60 Q50 56 53 60 Q50 65 47 60" fill="#282522"/>
+      <circle cx="31" cy="68" r="6" fill="#efaaa9"/><circle cx="69" cy="68" r="6" fill="#efaaa9"/>
+      <path d="M14 77 Q24 70 34 83M66 83 Q76 70 86 77" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round"/>
+    </svg>
+  ) : (
+    <svg viewBox="0 0 100 100" role="img" aria-label="Mascota perro KEIKEN" className="h-[82%] w-[82%]">
+      <path d="M18 42 Q5 12 14 7 Q30 5 39 31 Q50 25 61 31 Q72 5 87 7 Q96 13 82 44 Q92 62 84 80 Q73 96 50 94 Q27 96 16 80 Q8 62 18 42Z" fill="#292725" stroke="#282522" strokeWidth="5" strokeLinejoin="round"/>
+      <path d="M17 18 Q20 12 34 35 L25 49 Q16 40 17 18ZM83 18 Q80 12 66 35 L75 49 Q84 40 83 18Z" fill="#efb6b0"/>
+      <path d="M47 30 Q50 25 54 30 L59 59 Q50 68 41 59Z" fill="#fff"/>
+      <path d="M29 54 Q37 46 43 55M57 55 Q65 46 73 54" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round"/>
+      <path d="M29 48 Q36 39 43 47M57 47 Q64 39 71 48" fill="none" stroke="#d8ad78" strokeWidth="6" strokeLinecap="round"/>
+      <ellipse cx="50" cy="65" rx="7" ry="5" fill="#292725"/>
+      <path d="M50 70 Q47 78 40 74M50 70 Q53 78 60 74" fill="none" stroke="#292725" strokeWidth="3" strokeLinecap="round"/>
+      <circle cx="31" cy="69" r="5" fill="#efaaa9"/><circle cx="69" cy="69" r="5" fill="#efaaa9"/>
+    </svg>
+  );
+}
 
 // Lee el QR con la cámara del teléfono (funciona en iPhone y Android, sin depender del navegador)
 function ScanPanel({ onClose }: { onClose: () => void }) {
@@ -211,7 +237,7 @@ export default function HomePage() {
 									return (
 										<div key={n} className="relative">
 											<div className={`keiken-stamp flex aspect-square items-center justify-center rounded-full border-2 font-serif ${filled ? "border-accent bg-accent text-accent-fg" : "border-dashed border-border-strong text-tertiary"}`}>
-												{filled ? <span className="text-2xl leading-none" aria-label={`Sello ${n}`}>{earnedMarks[n - 1] ?? "印"}</span> : <span className="text-xs tabular-nums">{n}</span>}
+												{filled ? <span className="flex h-full w-full items-center justify-center" aria-label={`Sello ${n}`}><MascotStamp mascot={earnedMarks[n - 1] ?? "cat"} /></span> : <span className="text-xs tabular-nums">{n}</span>}
 											</div>
 											{milestones.has(n) && (
 												<span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full border border-border bg-raised text-accent-ink shadow-sm">
