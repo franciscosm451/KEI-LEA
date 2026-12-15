@@ -175,8 +175,8 @@ export default function HomePage() {
 									const filled = n <= balance;
 									return (
 										<div key={n} className="relative">
-											<div className={`flex aspect-square items-center justify-center rounded-full border-2 font-serif ${filled ? "border-accent bg-accent text-accent-fg" : "border-dashed border-border-strong text-tertiary"}`}>
-												{filled ? <img src={n % 2 === 1 ? "/cat.PNG" : "/dog.PNG"} alt={n % 2 === 1 ? "Gato KEIKEN" : "Perro KEIKEN"} className="size-9 object-contain" loading="lazy" /> : <span className="text-xs tabular-nums">{n}</span>}
+											<div className={`flex aspect-square items-center justify-center overflow-hidden rounded-full border-2 font-serif ${filled ? "border-accent bg-accent text-accent-fg" : "border-dashed border-border-strong text-tertiary"}`}>
+												{filled ? <img src={n % 2 === 1 ? "/cat.PNG" : "/dog.PNG"} alt={n % 2 === 1 ? "Gato KEIKEN" : "Perro KEIKEN"} className="size-11 object-contain" loading="lazy" /> : <span className="text-xs tabular-nums">{n}</span>}
 											</div>
 											{milestones.has(n) && (
 												<span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full border border-border bg-raised text-accent-ink shadow-sm">
