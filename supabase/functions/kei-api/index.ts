@@ -30,13 +30,13 @@ function newCode() {
 function errorText(error: any) { return String(error?.message ?? ""); }
 function isAdmin(staff: any) { return staff?.role === "admin"; }
 function normalizeMexicanPhone(value: string) {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/\D/g, "");
   if (digits.length === 10) return "+52" + digits;
   if (digits.length === 12 && digits.startsWith("52")) return "+" + digits;
   return value.trim();
 }
 function phoneAuthEmail(value: string) {
-  const digits = normalizeMexicanPhone(value).replace(/\\D/g, "");
+  const digits = normalizeMexicanPhone(value).replace(/\D/g, "");
   return `celular-${digits}@clientes.kei-lea.invalid`;
 }
 
