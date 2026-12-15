@@ -141,6 +141,7 @@ function ScanPanel({ onClose }: { onClose: () => void }) {
 
 export default function HomePage() {
 	const qc = useQueryClient();
+	const [activeSection, setActiveSection] = useState<"card" | "menu">("card");
 	const [scanning, setScanning] = useState(false);
 	const [joinAttempt, setJoinAttempt] = useState(0);
 	const [joinError, setJoinError] = useState<string | null>(null);
@@ -198,8 +199,15 @@ export default function HomePage() {
 				{firstName && <p className="mt-4 text-sm text-white">Hola, {card?.customer?.name}. ¡Bienvenido de vuelta!</p>}
 			</header>
 
+			<nav aria-label="Secciones de KEIKEN Kado" className="sticky top-0 z-30 grid grid-cols-2 gap-1 border-b border-[#ded5c7] bg-[#f5f0e7]/95 px-4 py-3 backdrop-blur">
+				<button type="button" onClick={() => setActiveSection("card")} aria-current={activeSection === "card" ? "page" : undefined} className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition ${activeSection === "card" ? "bg-[#292621] text-[#fff9ef] shadow-sm" : "text-[#6e655a] hover:bg-[#eae2d6]"}`}><Gift className="size-4" />Mi tarjeta</button>
+				<button type="button" onClick={() => setActiveSection("menu")} aria-current={activeSection === "menu" ? "page" : undefined} className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition ${activeSection === "menu" ? "bg-[#a64e43] text-white shadow-sm" : "text-[#6e655a] hover:bg-[#eae2d6]"}`}><span aria-hidden="true">丼</span>Pedir</button>
+			</nav>
+
 			<div className="space-y-4 px-4 pt-5">
-				{isLoading ? (
+				{activeSection === "menu" ? (
+					<div className="-mx-4 -mt-5"><CustomerOrdering /></div>
+				) : isLoading ? (
 					<div className="space-y-4">
 						<div className="h-72 animate-pulse rounded-2xl bg-inset" />
 						<div className="h-24 animate-pulse rounded-2xl bg-inset" />
@@ -301,9 +309,6 @@ export default function HomePage() {
 							)}
 						</section>
 
-						<section className="mt-2">
-							<CustomerOrdering />
-						</section>
 
 						<section className="keiken-section">
 							<h2 className="font-serif text-lg">Movimientos</h2>
