@@ -6,9 +6,12 @@ export default function WelcomePage() {
   return (
     <main className="min-h-dvh overflow-hidden bg-transparent text-[#fff4d2]">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
-        <div>
-          <p className="font-serif text-[10px] tracking-[0.38em] text-[#e9dcc0]">マンガカフェ · ラーメン</p>
-          <p className="font-serif text-xl font-bold tracking-tight">KEIKEN <span className="text-accent">Kado</span></p>
+        <div className="flex items-center gap-3">
+          <img src="/kado-icon.png.jpeg" alt="Logo KEIKEN" className="size-14 rounded-2xl border border-white/20 bg-[#fff4d2] object-contain p-1 shadow-lg" />
+          <div>
+            <p className="font-serif text-[10px] tracking-[0.38em] text-[#e9dcc0]">マンガカフェ · ラーメン</p>
+            <p className="font-serif text-xl font-bold tracking-tight">KEIKEN <span className="text-accent">Kado</span></p>
+          </div>
         </div>
         <span className="rounded-full border border-border px-3 py-1 text-[10px] font-semibold tracking-[0.2em] text-[#fff4d2]">PROGRAMA DE LEALTAD</span>
       </header>
@@ -87,7 +90,7 @@ export default function WelcomePage() {
       </section>
 
       <footer className="mx-auto max-w-5xl px-5 pb-8 text-center text-xs font-semibold text-[#fff0d1] [text-shadow:0_2px_4px_#000]">
-        KEIKEN Kado · Manga Café & Ramen
+        KEIKEN · Manga Café & Ramen
       </footer>
     </main>
   );
