@@ -29,6 +29,16 @@ function newCode() {
 }
 function errorText(error: any) { return String(error?.message ?? ""); }
 function isAdmin(staff: any) { return staff?.role === "admin"; }
+function normalizeMexicanPhone(value: string) {
+  const digits = value.replace(/\\D/g, "");
+  if (digits.length === 10) return "+52" + digits;
+  if (digits.length === 12 && digits.startsWith("52")) return "+" + digits;
+  return value.trim();
+}
+function phoneAuthEmail(value: string) {
+  const digits = normalizeMexicanPhone(value).replace(/\\D/g, "");
+  return `celular-${digits}@clientes.kei-lea.invalid`;
+}
 
 async function currentUser(req: Request) {
   const header = req.headers.get("Authorization") ?? "";
@@ -93,9 +103,7 @@ Deno.serve(async (req: Request) => {
       const name = String(b.name ?? "").trim();
       const nickname = String(b.nickname ?? "").trim();
       const rawPhone = String(b.phone ?? "").trim();
-      const phoneDigits = rawPhone.replace(/\D/g, "");
-      const phone = phoneDigits.length === 10 ? "+52" + phoneDigits :
-        phoneDigits.length === 12 && phoneDigits.startsWith("52") ? "+" + phoneDigits : rawPhone;
+      const phone = normalizeMexicanPhone(rawPhone);
       const password = String(b.password ?? "");
       if (name.length < 2 || name.length > 120) return fail("Escribe tu nombre completo (máximo 120 caracteres).");
       if (!/^[\p{L}\p{N}_-]{3,24}$/u.test(nickname)) return fail("El nickname debe tener entre 3 y 24 caracteres: letras, números, guion o guion bajo.");
@@ -123,8 +131,8 @@ Deno.serve(async (req: Request) => {
       if (nickMatch) return fail("Ese nickname ya está ocupado. Elige otro.", 409);
 
       const { data: created, error: createError } = await admin.auth.admin.createUser({
-        phone, password, phone_confirm: true,
-        user_metadata: { full_name: name, nickname },
+        email: phoneAuthEmail(phone), email_confirm: true, password,
+        user_metadata: { full_name: name, nickname, customer_phone: phone },
       });
       if (createError || !created.user) {
         const message = errorText(createError).toLowerCase();
@@ -409,8 +417,8 @@ Deno.serve(async (req: Request) => {
         if (authReadError) throw authReadError;
         const currentMetadata = authRecord.user?.user_metadata ?? {};
         const { error: authUpdateError } = await admin.auth.admin.updateUserById(link.supabase_user_id, {
-          phone, phone_confirm: true,
-          user_metadata: { ...currentMetadata, full_name: name, nickname },
+          email: phoneAuthEmail(phone), email_confirm: true,
+          user_metadata: { ...currentMetadata, full_name: name, nickname, customer_phone: phone },
         });
         if (authUpdateError) {
           if (String(authUpdateError.message).toLowerCase().includes("already")) return fail("Ese celular ya está vinculado a otra cuenta.", 409);
