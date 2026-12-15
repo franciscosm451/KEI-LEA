@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
     if (path === "/app-api/staff-login-email" && method === "POST") {
       const body = await bodyJson(req);
       const email = String(body.email ?? "").trim().toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return fail("Escribe un correo válido.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Escribe un correo válido.");
       const { data: staffRow, error: staffError } = await admin.from("staff_members")
         .select("email,supabase_user_id").ilike("email", email).maybeSingle();
       if (staffError) throw staffError;
