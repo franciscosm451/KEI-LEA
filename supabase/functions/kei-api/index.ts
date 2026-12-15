@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
   try {
     const user = await currentUser(req);
     const staff = await getStaff(user);
-    const isCustomerRoute = path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
+    const isCustomerRoute = path === "/app-api/join" || path === "/app-api/visit" || path === "/app-api/orders" || path === "/app-api/profile/avatar" || path.startsWith("/app-api/files/");
     if (path === "/app-api/staff-login-email" && method === "POST") {
       const body = await bodyJson(req);
       const email = String(body.email ?? "").trim().toLowerCase();
