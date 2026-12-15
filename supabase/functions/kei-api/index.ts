@@ -489,6 +489,203 @@ Deno.serve(async (req: Request) => {
       return json({ token, expiresAt: data });
     }
 
+
+    // ---- Pedidos KEIKEN Kado ----
+    if (path === "/app-api/menu" && method === "GET") {
+      const [{ data: categories, error: categoryError }, { data: items, error: itemError }, { data: settings, error: settingsError }, { data: zones, error: zoneError }] = await Promise.all([
+        admin.from("menu_categories").select("id,name,sort_order").eq("active", true).order("sort_order").order("name"),
+        admin.from("menu_items").select("id,category_id,name,description,price_cents,image_key,options,sort_order").eq("available", true).order("sort_order").order("name"),
+        admin.from("order_settings").select("whatsapp_phone,pickup_enabled,delivery_enabled,minimum_order_cents").eq("id", true).maybeSingle(),
+        admin.from("delivery_zones").select("id,name,fee_cents").eq("active", true).order("sort_order").order("name"),
+      ]);
+      if (categoryError) throw categoryError;
+      if (itemError) throw itemError;
+      if (settingsError) throw settingsError;
+      if (zoneError) throw zoneError;
+      return json({ categories: categories ?? [], items: items ?? [], settings: settings ?? { pickup_enabled: true, delivery_enabled: true, minimum_order_cents: 0 }, zones: zones ?? [] });
+    }
+
+    if (path === "/app-api/orders" && method === "POST") {
+      if (!user) return fail("Inicia sesión para hacer tu pedido.", 401);
+      const customerId = await customerIdForUser(user.id);
+      if (!customerId) return fail("No encontramos tu cuenta de KEIKEN Kado.", 404);
+      const b = await bodyJson(req);
+      const fulfillment = b.fulfillmentType === "delivery" ? "delivery" : b.fulfillmentType === "pickup" ? "pickup" : "";
+      if (!fulfillment) return fail("Selecciona recoger o envío.");
+      const address = String(b.deliveryAddress ?? "").trim();
+      const notes = String(b.deliveryNotes ?? "").trim().slice(0, 500);
+      if (fulfillment === "delivery" && address.length < 5) return fail("Escribe la dirección completa para el envío.");
+      const requested = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
+      if (!requested.length) return fail("Agrega productos a tu carrito.");
+      const [{ data: customer, error: customerError }, { data: settings, error: settingsError }] = await Promise.all([
+        admin.from("customers").select("id,name,phone").eq("id", customerId).maybeSingle(),
+        admin.from("order_settings").select("*").eq("id", true).maybeSingle(),
+      ]);
+      if (customerError) throw customerError;
+      if (settingsError) throw settingsError;
+      if (!customer) return fail("No encontramos tu ficha de cliente.", 404);
+      if (!customer.phone) return fail("Agrega tu número de celular en tu perfil o pide ayuda en Caja.", 409);
+      if (fulfillment === "pickup" && settings?.pickup_enabled === false) return fail("Por el momento no aceptamos pedidos para recoger.");
+      if (fulfillment === "delivery" && settings?.delivery_enabled === false) return fail("Por el momento no tenemos envíos a domicilio.");
+      const zoneId = fulfillment === "delivery" ? String(b.deliveryZoneId ?? "") : "";
+      let zone: any = null;
+      if (fulfillment === "delivery") {
+        if (!zoneId) return fail("Selecciona tu zona de entrega.");
+        const { data, error } = await admin.from("delivery_zones").select("id,name,fee_cents").eq("id", zoneId).eq("active", true).maybeSingle();
+        if (error) throw error;
+        if (!data) return fail("La zona de entrega ya no está disponible.");
+        zone = data;
+      }
+      const ids = [...new Set(requested.map((x: any) => String(x.id ?? "")).filter(Boolean))];
+      const { data: products, error: productsError } = await admin.from("menu_items")
+        .select("id,name,price_cents,options,available").in("id", ids).eq("available", true);
+      if (productsError) throw productsError;
+      const byId = new Map((products ?? []).map((p: any) => [p.id, p]));
+      const orderLines: any[] = [];
+      let subtotal = 0;
+      for (const line of requested) {
+        const product: any = byId.get(String(line.id ?? ""));
+        const quantity = Math.floor(Number(line.quantity));
+        if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) return fail("Uno de los productos ya no está disponible. Actualiza tu carrito.");
+        const allowedOptions = Array.isArray(product.options) ? product.options : [];
+        const selected = Array.isArray(line.selectedOptions) ? line.selectedOptions : [];
+        const allowedNames = new Set(allowedOptions.map((o: any) => typeof o === "string" ? o : String(o.name ?? "")));
+        const safeSelected = selected.map((o: any) => String(o)).filter((o: string) => allowedNames.has(o)).slice(0, 20);
+        const lineTotal = product.price_cents * quantity;
+        subtotal += lineTotal;
+        orderLines.push({ menu_item_id: product.id, item_name: product.name, quantity, unit_price_cents: product.price_cents, selected_options: safeSelected, line_total_cents: lineTotal });
+      }
+      const minimum = Number(settings?.minimum_order_cents ?? 0);
+      if (subtotal < minimum) return fail("El pedido mínimo es de $" + (minimum / 100).toFixed(2) + ".");
+      const deliveryFee = zone ? Number(zone.fee_cents) : 0;
+      const { data: order, error: orderError } = await admin.from("orders").insert({
+        customer_id: customerId, customer_name: customer.name, customer_phone: customer.phone,
+        fulfillment_type: fulfillment, delivery_zone_id: zone?.id ?? null,
+        delivery_zone_name: zone?.name ?? null, delivery_address: fulfillment === "delivery" ? address : null,
+        delivery_notes: notes || null, subtotal_cents: subtotal, delivery_fee_cents: deliveryFee,
+        total_cents: subtotal + deliveryFee,
+      }).select("id,order_number,total_cents,created_at").single();
+      if (orderError) throw orderError;
+      const { error: linesError } = await admin.from("order_items").insert(orderLines.map((line) => ({ ...line, order_id: order.id })));
+      if (linesError) {
+        await admin.from("orders").delete().eq("id", order.id);
+        throw linesError;
+      }
+      const phone = String(settings?.whatsapp_phone ?? "").replace(/\\D/g, "");
+      const money = (cents: number) => "$" + (cents / 100).toFixed(2);
+      const detail = orderLines.map((line) => "- " + line.quantity + " x " + line.item_name + (line.selected_options.length ? " (" + line.selected_options.join(", ") + ")" : "") + ": " + money(line.line_total_cents)).join("\\n");
+      const message = ["Hola, quiero confirmar mi pedido KEIKEN #" + order.order_number, "", detail, "", "Subtotal: " + money(subtotal), ...(zone ? ["Envío (" + zone.name + "): " + money(deliveryFee)] : []), "Total: " + money(subtotal + deliveryFee), "Modalidad: " + (fulfillment === "pickup" ? "Recoger en local" : "Envío a domicilio"), ...(address ? ["Dirección: " + address] : []), ...(notes ? ["Notas: " + notes] : []), "Cliente: " + customer.name, "Celular: " + customer.phone].join("\\n");
+      const whatsappUrl = phone ? "https://wa.me/" + phone + "?text=" + encodeURIComponent(message) : null;
+      return json({ ok: true, orderId: order.id, orderNumber: order.order_number, totalCents: order.total_cents, whatsappUrl });
+    }
+
+    if (path === "/app-api/orders" && method === "GET") {
+      if (!staff) return noAccess();
+      const status = url.searchParams.get("status");
+      let query = admin.from("orders").select("id,order_number,customer_id,customer_name,customer_phone,fulfillment_type,delivery_zone_name,delivery_address,delivery_notes,subtotal_cents,delivery_fee_cents,total_cents,status,created_at").order("created_at", { ascending: false }).limit(100);
+      if (status && status !== "all") query = query.eq("status", status);
+      const { data: orders, error } = await query;
+      if (error) throw error;
+      const ids = (orders ?? []).map((o: any) => o.id);
+      const { data: lines, error: linesError } = ids.length ? await admin.from("order_items").select("order_id,item_name,quantity,unit_price_cents,selected_options,line_total_cents").in("order_id", ids) : { data: [], error: null };
+      if (linesError) throw linesError;
+      const grouped = new Map<string, any[]>();
+      for (const line of lines ?? []) grouped.set(line.order_id, [...(grouped.get(line.order_id) ?? []), line]);
+      return json((orders ?? []).map((o: any) => ({ ...o, items: grouped.get(o.id) ?? [] })));
+    }
+
+    const orderStatusMatch = path.match(/^\\/app-api\\/orders\\/([^/]+)\\/status$/);
+    if (orderStatusMatch && method === "PUT") {
+      if (!staff) return noAccess();
+      const b = await bodyJson(req);
+      const status = String(b.status ?? "");
+      if (!["new","confirmed","preparing","ready","completed","cancelled"].includes(status)) return fail("Estado de pedido inválido.");
+      const { data, error } = await admin.from("orders").update({ status, updated_at: new Date().toISOString() })
+        .eq("id", decodeURIComponent(orderStatusMatch[1])).select("id,status").maybeSingle();
+      if (error) throw error;
+      if (!data) return fail("No encontramos ese pedido.", 404);
+      return json({ ok: true, ...data });
+    }
+
+    if (path === "/app-api/menu/categories" && method === "GET") {
+      if (!isAdmin(staff)) return noAccess();
+      const { data, error } = await admin.from("menu_categories").select("*").order("sort_order").order("name");
+      if (error) throw error;
+      return json(data ?? []);
+    }
+    if (path === "/app-api/menu/categories" && (method === "POST" || method === "PUT")) {
+      if (!isAdmin(staff)) return noAccess();
+      const b = await bodyJson(req), name = String(b.name ?? "").trim();
+      if (!name || name.length > 80) return fail("El nombre de categoría es obligatorio (máximo 80 caracteres).");
+      const values = { name, active: b.active !== false, sort_order: Math.round(Number(b.sortOrder ?? 0)) };
+      if (method === "POST") {
+        const { error } = await admin.from("menu_categories").insert(values);
+        if (error) throw error;
+      } else {
+        const id = String(b.id ?? "");
+        if (!id) return fail("Categoría inválida.");
+        const { error } = await admin.from("menu_categories").update({ ...values, updated_at: new Date().toISOString() }).eq("id", id);
+        if (error) throw error;
+      }
+      return json({ ok: true });
+    }
+
+    if (path === "/app-api/menu/items" && method === "GET") {
+      if (!isAdmin(staff)) return noAccess();
+      const { data, error } = await admin.from("menu_items").select("*").order("sort_order").order("name");
+      if (error) throw error;
+      return json(data ?? []);
+    }
+    if (path === "/app-api/menu/items" && (method === "POST" || method === "PUT")) {
+      if (!isAdmin(staff)) return noAccess();
+      const b = await bodyJson(req), name = String(b.name ?? "").trim();
+      const price = Math.round(Number(b.priceCents));
+      if (!name || name.length > 120) return fail("El nombre del producto es obligatorio.");
+      if (!Number.isInteger(price) || price < 0 || price > 10000000) return fail("Precio inválido.");
+      const options = Array.isArray(b.options) ? b.options.map((v: any) => String(v).trim()).filter(Boolean).slice(0, 20) : [];
+      const values = { category_id: b.categoryId || null, name, description: String(b.description ?? "").trim().slice(0, 500) || null, price_cents: price, image_key: b.imageKey || null, options, available: b.available !== false, sort_order: Math.round(Number(b.sortOrder ?? 0)) };
+      if (method === "POST") {
+        const { error } = await admin.from("menu_items").insert(values);
+        if (error) throw error;
+      } else {
+        const id = String(b.id ?? "");
+        if (!id) return fail("Producto inválido.");
+        const { error } = await admin.from("menu_items").update({ ...values, updated_at: new Date().toISOString() }).eq("id", id);
+        if (error) throw error;
+      }
+      return json({ ok: true });
+    }
+
+    if (path === "/app-api/order-settings" && method === "GET") {
+      if (!isAdmin(staff)) return noAccess();
+      const [{ data, error }, { data: zones, error: zoneError }] = await Promise.all([
+        admin.from("order_settings").select("*").eq("id", true).maybeSingle(),
+        admin.from("delivery_zones").select("*").order("sort_order").order("name"),
+      ]);
+      if (error) throw error;
+      if (zoneError) throw zoneError;
+      return json({ settings: data, zones: zones ?? [] });
+    }
+    if (path === "/app-api/order-settings" && method === "PUT") {
+      if (!isAdmin(staff)) return noAccess();
+      const b = await bodyJson(req);
+      const whatsapp = String(b.whatsappPhone ?? "").replace(/\\D/g, "");
+      if (whatsapp && !/^52\\d{10}$/.test(whatsapp)) return fail("El WhatsApp debe incluir lada de México: 52 + 10 dígitos.");
+      const minimum = Math.round(Number(b.minimumOrderCents ?? 0));
+      if (!Number.isInteger(minimum) || minimum < 0) return fail("Pedido mínimo inválido.");
+      const { error } = await admin.from("order_settings").upsert({ id: true, whatsapp_phone: whatsapp || null, pickup_enabled: b.pickupEnabled !== false, delivery_enabled: b.deliveryEnabled !== false, minimum_order_cents: minimum, updated_at: new Date().toISOString() }, { onConflict: "id" });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+    if (path === "/app-api/delivery-zones" && method === "POST") {
+      if (!isAdmin(staff)) return noAccess();
+      const b = await bodyJson(req), name = String(b.name ?? "").trim(), fee = Math.round(Number(b.feeCents));
+      if (!name || name.length > 100 || !Number.isInteger(fee) || fee < 0) return fail("Revisa el nombre y tarifa de la zona.");
+      const { error } = await admin.from("delivery_zones").insert({ name, fee_cents: fee, active: b.active !== false, sort_order: Math.round(Number(b.sortOrder ?? 0)) });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
     if (path === "/app-api/rewards" && method === "GET") {
       if (!isAdmin(staff)) return noAccess();
       const { data, error } = await admin.from("rewards").select("id,name,description,stamps_cost,active,image_key").order("stamps_cost").order("id");
