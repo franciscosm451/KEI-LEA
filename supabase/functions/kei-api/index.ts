@@ -760,7 +760,6 @@ Deno.serve(async (req: Request) => {
       const [{ data: owned, error: ownedError }, { data: reward, error: rewardError }] = await Promise.all([
         admin.from("files").select("key").eq("key", key).in("owner_id", ownerIds).maybeSingle(),
         admin.from("rewards").select("id").eq("image_key", key).eq("active", true).limit(1).maybeSingle(),
-        admin.from("menu_items").select("id").eq("image_key", key).eq("available", true).limit(1).maybeSingle(),
       ]);
       if (ownedError) throw ownedError;
       if (rewardError) throw rewardError;
